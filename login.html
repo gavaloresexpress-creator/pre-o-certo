@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Preço Certo — Login</title>
-  <meta name="description" content="Sistema profissional de precificação para produtos, serviços, receitas e fichas técnicas. Calcule custos, margens e lucros automaticamente.">
+  <meta name="description" content="Sistema profissional de precificação para produtos, serviços, receitas e fichas técnicas.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -14,15 +14,20 @@
 
   <div class="auth-bg"></div>
 
-  <!-- Floating orbs for decoration -->
   <div style="position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0">
     <div style="position:absolute;width:400px;height:400px;background:radial-gradient(circle,rgba(124,58,237,0.12) 0%,transparent 70%);top:20%;right:10%;border-radius:50%;animation:pulse 4s ease-in-out infinite"></div>
-    <div style="position:absolute;width:300px;height:300px;background:radial-gradient(circle,rgba(79,70,229,0.1) 0%,transparent 70%);bottom:15%;left:5%;border-radius:50%;animation:pulse 5s ease-in-out 1s infinite"></div>
+    <div style="position:absolute;width:300px;height:300px;background:radial-gradient(circle,rgba(79,70,229,0.10) 0%,transparent 70%);bottom:15%;left:5%;border-radius:50%;animation:pulse 5s ease-in-out 1s infinite"></div>
   </div>
 
   <div class="auth-container">
-    <div class="auth-card">
-      <!-- Logo -->
+    <!-- Loading (enquanto Firebase resolve o estado) -->
+    <div id="auth-loading" style="text-align:center">
+      <div class="spinner" style="width:36px;height:36px;border-width:3px;margin:0 auto 16px"></div>
+      <p style="color:var(--text-muted);font-size:0.875rem">Verificando sessão…</p>
+    </div>
+
+    <!-- Card de auth (exibido após Firebase resolver) -->
+    <div class="auth-card hidden" id="auth-card">
       <div class="auth-logo">
         <div class="auth-logo-icon"><i class="fa-solid fa-tags"></i></div>
         <div>
@@ -31,11 +36,23 @@
         </div>
       </div>
 
-      <!-- Tabs -->
       <div class="auth-tabs">
         <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Entrar</button>
         <button class="auth-tab" id="tab-register" onclick="switchTab('register')">Criar Conta</button>
       </div>
+
+      <!-- Botão Google -->
+      <button class="btn-google" id="google-btn" onclick="handleGoogleLogin()">
+        <svg width="20" height="20" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M47.532 24.552c0-1.636-.132-3.2-.388-4.704H24.48v8.898h12.984c-.56 3.016-2.26 5.568-4.816 7.284v6.052h7.8c4.56-4.2 7.084-10.392 7.084-17.53z" fill="#4285F4"/>
+          <path d="M24.48 48c6.516 0 11.98-2.16 15.972-5.844l-7.8-6.052c-2.16 1.452-4.924 2.308-8.172 2.308-6.288 0-11.608-4.248-13.52-9.952H2.9v6.248C6.876 42.828 15.108 48 24.48 48z" fill="#34A853"/>
+          <path d="M10.96 28.46A14.4 14.4 0 0 1 10.04 24c0-1.556.268-3.068.92-4.46V13.292H2.9A23.948 23.948 0 0 0 .48 24c0 3.864.928 7.52 2.42 10.708l8.06-6.248z" fill="#FBBC05"/>
+          <path d="M24.48 9.56c3.544 0 6.72 1.22 9.224 3.612l6.916-6.916C36.456 2.38 30.996 0 24.48 0 15.108 0 6.876 5.172 2.9 13.292l8.06 6.248C12.872 13.808 18.192 9.56 24.48 9.56z" fill="#EA4335"/>
+        </svg>
+        Continuar com Google
+      </button>
+
+      <div class="auth-divider">ou</div>
 
       <!-- Login Form -->
       <form class="auth-form" id="login-form" onsubmit="handleLogin(event)">
@@ -51,9 +68,7 @@
           <div class="input-icon-wrap">
             <i class="icon fa-solid fa-lock"></i>
             <input type="password" class="form-control" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
-            <button type="button" class="toggle-pw" id="toggle-login-pw" aria-label="Mostrar senha">
-              <i class="fa-solid fa-eye"></i>
-            </button>
+            <button type="button" class="toggle-pw" id="toggle-login-pw"><i class="fa-solid fa-eye"></i></button>
           </div>
         </div>
         <div class="auth-error" id="login-error"></div>
@@ -83,9 +98,7 @@
           <div class="input-icon-wrap">
             <i class="icon fa-solid fa-lock"></i>
             <input type="password" class="form-control" id="reg-password" placeholder="••••••••" autocomplete="new-password" required>
-            <button type="button" class="toggle-pw" id="toggle-reg-pw" aria-label="Mostrar senha">
-              <i class="fa-solid fa-eye"></i>
-            </button>
+            <button type="button" class="toggle-pw" id="toggle-reg-pw"><i class="fa-solid fa-eye"></i></button>
           </div>
         </div>
         <div class="form-group">
@@ -101,34 +114,71 @@
         </button>
       </form>
 
-      <!-- Footer note -->
       <div style="margin-top:20px;text-align:center;font-size:0.75rem;color:var(--text-muted)">
-        <i class="fa-solid fa-shield-halved"></i> Seus dados ficam armazenados localmente no seu dispositivo.
+        <i class="fa-solid fa-shield-halved"></i> Login seguro via Firebase Authentication
+        <i class="fa-brands fa-google" style="margin-left:6px;color:var(--accent-light)"></i>
       </div>
     </div>
   </div>
 
-  <!-- Load scripts -->
-  <script src="js/storage.js"></script>
-  <script src="js/auth.js"></script>
-  <script>
-    // ─── Redirect if already logged in ───
-    document.addEventListener('DOMContentLoaded', () => {
-      PC.Auth.requireGuest();
+  <!-- Estilo botão Google -->
+  <style>
+    .btn-google {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 20px;
+      background: #fff;
+      color: #3c4043;
+      font-size: 0.925rem;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      border: 1.5px solid #dadce0;
+      border-radius: var(--r-md);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    .btn-google:hover {
+      background: #f8f9fa;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      transform: translateY(-1px);
+    }
+    .btn-google:active { transform: translateY(0); }
+    .btn-google:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
 
-      // Toggle password visibility
-      document.getElementById('toggle-login-pw')?.addEventListener('click', () => {
-        const inp = document.getElementById('login-password');
-        const icon = document.querySelector('#toggle-login-pw i');
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-        icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
-      });
-      document.getElementById('toggle-reg-pw')?.addEventListener('click', () => {
-        const inp = document.getElementById('reg-password');
-        const icon = document.querySelector('#toggle-reg-pw i');
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-        icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
-      });
+  <!-- Firebase CDN (compat) — DEVE vir antes de firebase.js e auth.js -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <script src="js/storage.js"></script>
+  <script src="js/firebase.js"></script>
+  <script src="js/auth.js"></script>
+
+  <script>
+    // ─── Aguardar Firebase resolver o estado ───
+    PC.Auth.onGuestReady(function () {
+      // Não está logado — mostrar formulário
+      document.getElementById('auth-loading').classList.add('hidden');
+      document.getElementById('auth-card').classList.remove('hidden');
+    });
+
+    // ─── Toggle senha ───
+    document.getElementById('toggle-login-pw')?.addEventListener('click', function () {
+      const inp = document.getElementById('login-password');
+      const icon = this.querySelector('i');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+    });
+    document.getElementById('toggle-reg-pw')?.addEventListener('click', function () {
+      const inp = document.getElementById('reg-password');
+      const icon = this.querySelector('i');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
     });
 
     function switchTab(tab) {
@@ -147,16 +197,44 @@
       el.classList.add('show');
     }
 
+    async function handleGoogleLogin() {
+      const btn = document.getElementById('google-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px;border-color:rgba(0,0,0,0.15);border-top-color:#4285F4"></div> Aguardando…';
+      document.getElementById('login-error').classList.remove('show');
+
+      const result = await PC.Auth.loginWithGoogle();
+
+      if (result.ok) {
+        window.location.href = 'index.html';
+      } else if (!result.cancelled) {
+        // Só mostrar erro se não foi o usuário que fechou o popup
+        showError('login-error', result.error || 'Erro ao entrar com Google.');
+      }
+
+      // Restaurar botão
+      btn.disabled = false;
+      btn.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M47.532 24.552c0-1.636-.132-3.2-.388-4.704H24.48v8.898h12.984c-.56 3.016-2.26 5.568-4.816 7.284v6.052h7.8c4.56-4.2 7.084-10.392 7.084-17.53z" fill="#4285F4"/>
+          <path d="M24.48 48c6.516 0 11.98-2.16 15.972-5.844l-7.8-6.052c-2.16 1.452-4.924 2.308-8.172 2.308-6.288 0-11.608-4.248-13.52-9.952H2.9v6.248C6.876 42.828 15.108 48 24.48 48z" fill="#34A853"/>
+          <path d="M10.96 28.46A14.4 14.4 0 0 1 10.04 24c0-1.556.268-3.068.92-4.46V13.292H2.9A23.948 23.948 0 0 0 .48 24c0 3.864.928 7.52 2.42 10.708l8.06-6.248z" fill="#FBBC05"/>
+          <path d="M24.48 9.56c3.544 0 6.72 1.22 9.224 3.612l6.916-6.916C36.456 2.38 30.996 0 24.48 0 15.108 0 6.876 5.172 2.9 13.292l8.06 6.248C12.872 13.808 18.192 9.56 24.48 9.56z" fill="#EA4335"/>
+        </svg>
+        Continuar com Google`;
+    }
+
     async function handleLogin(e) {
       e.preventDefault();
       const btn = document.getElementById('login-btn');
       btn.disabled = true;
       btn.innerHTML = '<div class="spinner"></div> Entrando…';
+      document.getElementById('login-error').classList.remove('show');
 
-      const email    = document.getElementById('login-email').value;
-      const password = document.getElementById('login-password').value;
-
-      const result = await PC.Auth.login({ email, password });
+      const result = await PC.Auth.login({
+        email:    document.getElementById('login-email').value,
+        password: document.getElementById('login-password').value
+      });
 
       if (result.ok) {
         window.location.href = 'index.html';
@@ -169,8 +247,6 @@
 
     async function handleRegister(e) {
       e.preventDefault();
-      const btn = document.getElementById('reg-btn');
-
       const password  = document.getElementById('reg-password').value;
       const password2 = document.getElementById('reg-password2').value;
 
@@ -179,8 +255,10 @@
         return;
       }
 
+      const btn = document.getElementById('reg-btn');
       btn.disabled = true;
       btn.innerHTML = '<div class="spinner"></div> Criando conta…';
+      document.getElementById('reg-error').classList.remove('show');
 
       const result = await PC.Auth.register({
         name:     document.getElementById('reg-name').value,

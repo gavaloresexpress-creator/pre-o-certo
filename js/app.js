@@ -1,11 +1,11 @@
 /* =====================================================
    PREÇO CERTO — Main App Router + UI Utilities
+   (Firebase Auth version)
    ===================================================== */
 window.PC = window.PC || {};
 
 window.PC.UI = (function () {
 
-  /* ─── Toast ─── */
   function toast(message, type = 'success') {
     let container = document.getElementById('toast-container');
     if (!container) {
@@ -14,17 +14,12 @@ window.PC.UI = (function () {
       container.className = 'toast-container';
       document.body.appendChild(container);
     }
-
     const icons = { success: 'fa-check-circle', error: 'fa-xmark-circle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
     const t = document.createElement('div');
     t.className = `toast ${type}`;
-    t.innerHTML = `<i class="fa-solid ${icons[type]||icons.success}"></i><span>${message}</span>`;
+    t.innerHTML = `<i class="fa-solid ${icons[type] || icons.success}"></i><span>${message}</span>`;
     container.appendChild(t);
-
-    setTimeout(() => {
-      t.classList.add('fadeOut');
-      setTimeout(() => t.remove(), 300);
-    }, 3000);
+    setTimeout(() => { t.classList.add('fadeOut'); setTimeout(() => t.remove(), 300); }, 3200);
   }
 
   return { toast };
@@ -36,40 +31,85 @@ window.PC.UI = (function () {
    ───────────────────────────────────────────────────────── */
 window.PC.App = (function () {
 
-  const Auth     = () => window.PC.Auth;
   const Storage  = () => window.PC.Storage;
   const UI       = () => window.PC.UI;
 
-  let _userId   = null;
-  let _settings = {};
+  let _userId      = null;
+  let _settings    = {};
   let _currentPage = '';
 
-  /* ─── Bootstrap ─── */
+  /* ─── Bootstrap — aguarda Firebase Auth ─── */
   function boot() {
-    if (!Auth().requireAuth()) return;
+    // Aguarda o Firebase resolver o estado de autenticação
+    // (pode ser usuário já logado, sessão expirada, etc.)
+    PC.Auth.onAuthReady(async (user) => {
+      _userId   = user.id;
+      _settings = Storage().getSettings(_userId);
 
-    const user = Auth().currentUser();
-    _userId = user.id;
-    _settings = Storage().getSettings(_userId);
+      // Sincronizar dados da nuvem em background
+      _startCloudSync(user);
 
-    // Init all modules
-    PC.Dashboard.init(_userId, _settings);
-    PC.Products.init(_userId, _settings);
-    PC.Services.init(_userId, _settings);
-    PC.Recipes.init(_userId, _settings);
-    PC.Fichas.init(_userId, _settings);
-    PC.Settings.init(_userId, _settings);
+      // Inicializar módulos
+      PC.Dashboard.init(_userId, _settings);
+      PC.Products.init(_userId, _settings);
+      PC.Services.init(_userId, _settings);
+      PC.Recipes.init(_userId, _settings);
+      PC.Fichas.init(_userId, _settings);
+      PC.Settings.init(_userId, _settings);
 
-    // Render sidebar
-    renderSidebar(user);
-    bindGlobal();
+      renderSidebar(user);
+      bindGlobal();
 
-    // Navigate to initial page
-    const hash = window.location.hash.slice(1) || 'dashboard';
-    navigate(hash);
+      const hash = window.location.hash.slice(1) || 'dashboard';
+      navigate(hash);
+      PC.Dashboard.updateBadges();
+    });
+  }
 
-    // Update nav badges
-    PC.Dashboard.updateBadges();
+  /* ─── Cloud sync no boot ─── */
+  async function _startCloudSync(user) {
+    try {
+      const FB = window.PC.Firebase;
+      const hasCloud = await FB.hasCloudData(_userId);
+      const hasLocal = ['products','services','recipes','fichas'].some(c =>
+        Storage().getAll(_userId, c).length > 0
+      );
+
+      if (!hasCloud && hasLocal) {
+        // Primeiro acesso com Firebase: migrar dados locais para a nuvem
+        console.log('[Sync] Migrando dados locais para a nuvem…');
+        await FB.syncToCloud(_userId);
+        console.log('[Sync] Migração concluída.');
+        UI().toast('Dados migrados para a nuvem com sucesso! ☁️', 'success');
+      } else if (hasCloud) {
+        // Sincronizar da nuvem para local
+        const synced = await FB.syncFromCloud(_userId);
+        if (synced) {
+          _settings = Storage().getSettings(_userId);
+          reloadSettings();
+          PC.Dashboard.updateBadges();
+          // Re-renderizar a página atual com dados atualizados
+          const page = window.location.hash.slice(1) || 'dashboard';
+          navigate(page);
+        }
+      }
+
+      // Mostrar indicador de sincronizado
+      const el = document.getElementById('sync-indicator');
+      if (el) {
+        el.title   = 'Dados sincronizados com a nuvem';
+        el.style.color = 'var(--success)';
+        el.innerHTML   = '<i class="fa-solid fa-cloud-arrow-up"></i>';
+      }
+    } catch (err) {
+      console.warn('[Sync] Falha na sincronização inicial:', err);
+      const el = document.getElementById('sync-indicator');
+      if (el) {
+        el.title   = 'Offline — dados salvos localmente';
+        el.style.color = 'var(--text-muted)';
+        el.innerHTML   = '<i class="fa-solid fa-cloud-slash"></i>';
+      }
+    }
   }
 
   /* ─── Sidebar ─── */
@@ -94,7 +134,7 @@ window.PC.App = (function () {
         <div class="user-avatar">${avatarLetter}</div>
         <div class="user-info">
           <div class="user-name">${user.name || user.email}</div>
-          <div class="user-role">${_settings.taxRegime ? _settings.taxRegime.charAt(0).toUpperCase() + _settings.taxRegime.slice(1) : 'Simples'}</div>
+          <div class="user-role">${_settings.taxRegime ? _settings.taxRegime.charAt(0).toUpperCase() + _settings.taxRegime.slice(1) : 'Simples Nacional'}</div>
         </div>
       </div>
 
@@ -155,28 +195,19 @@ window.PC.App = (function () {
     if (!content) return;
     content.innerHTML = '';
 
-    // Update active nav
-    document.querySelectorAll('.nav-item').forEach(el => {
-      el.classList.toggle('active', el.dataset.nav === page);
-    });
+    document.querySelectorAll('.nav-item').forEach(el =>
+      el.classList.toggle('active', el.dataset.nav === page));
 
-    // Update topbar title
     const titles = {
-      dashboard: 'Dashboard',
-      products:  'Produtos',
-      services:  'Serviços',
-      recipes:   'Receitas',
-      fichas:    'Fichas Técnicas',
-      settings:  'Configurações'
+      dashboard: 'Dashboard', products: 'Produtos', services: 'Serviços',
+      recipes: 'Receitas', fichas: 'Fichas Técnicas', settings: 'Configurações'
     };
     const pageTitle = document.getElementById('topbar-title');
     if (pageTitle) pageTitle.textContent = titles[page] || 'Preço Certo';
 
-    // Close mobile sidebar
     document.getElementById('sidebar')?.classList.remove('open');
     document.getElementById('sidebar-overlay')?.classList.remove('show');
 
-    // Render module
     switch (page) {
       case 'dashboard': PC.Dashboard.render(content);  break;
       case 'products':  PC.Products.render(content);   break;
@@ -188,7 +219,7 @@ window.PC.App = (function () {
     }
   }
 
-  /* ─── Reload settings (after saving) ─── */
+  /* ─── Reload settings após salvar ─── */
   function reloadSettings() {
     _settings = Storage().getSettings(_userId);
     PC.Dashboard.refresh(_settings);
@@ -198,16 +229,16 @@ window.PC.App = (function () {
     PC.Fichas.refresh(_settings);
     PC.Settings.refresh(_settings);
 
-    // Update sidebar biz name
     const logoText = document.querySelector('.sidebar-logo-text h2');
     if (logoText) logoText.textContent = _settings.businessName || 'Preço Certo';
     const userRole = document.querySelector('.user-role');
-    if (userRole) userRole.textContent = _settings.taxRegime ? _settings.taxRegime.charAt(0).toUpperCase() + _settings.taxRegime.slice(1) : 'Simples';
+    if (userRole) userRole.textContent = _settings.taxRegime
+      ? _settings.taxRegime.charAt(0).toUpperCase() + _settings.taxRegime.slice(1)
+      : 'Simples Nacional';
   }
 
   /* ─── Global Bindings ─── */
   function bindGlobal() {
-    // Mobile menu
     document.getElementById('menu-toggle')?.addEventListener('click', () => {
       document.getElementById('sidebar')?.classList.toggle('open');
       document.getElementById('sidebar-overlay')?.classList.toggle('show');
@@ -216,8 +247,6 @@ window.PC.App = (function () {
       document.getElementById('sidebar')?.classList.remove('open');
       document.getElementById('sidebar-overlay')?.classList.remove('show');
     });
-
-    // Hash change
     window.addEventListener('hashchange', () => {
       const page = window.location.hash.slice(1) || 'dashboard';
       if (page !== _currentPage) navigate(page);

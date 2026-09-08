@@ -1,6 +1,6 @@
 /* =====================================================
    PREÇO CERTO — Storage Module
-   LocalStorage with per-user isolation
+   LocalStorage (cache local) + Firestore (sync nuvem)
    ===================================================== */
 window.PC = window.PC || {};
 
@@ -8,9 +8,7 @@ window.PC.Storage = (function () {
 
   const PREFIX = 'precoCerto_';
 
-  function _key(userId, collection) {
-    return `${PREFIX}${userId}_${collection}`;
-  }
+  function _key(userId, collection) { return `${PREFIX}${userId}_${collection}`; }
 
   function _get(userId, collection) {
     try {
@@ -26,31 +24,74 @@ window.PC.Storage = (function () {
     } catch (e) { return false; }
   }
 
-  /* ─── Generic CRUD ─── */
+  /* ─── Sync indicator ─── */
+  function _showSyncing() {
+    const el = document.getElementById('sync-indicator');
+    if (el) { el.title = 'Sincronizando…'; el.style.color = 'var(--warning)'; el.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i>'; }
+  }
+  function _showSynced() {
+    const el = document.getElementById('sync-indicator');
+    if (el) { el.title = 'Dados sincronizados'; el.style.color = 'var(--success)'; el.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i>'; }
+  }
+  function _showSyncError() {
+    const el = document.getElementById('sync-indicator');
+    if (el) { el.title = 'Falha na sincronização (dados salvos localmente)'; el.style.color = 'var(--danger)'; el.innerHTML = '<i class="fa-solid fa-cloud-slash"></i>'; }
+  }
+
+  /* ─── Generic CRUD (LocalStorage — síncrono, imediato) ─── */
 
   function getAll(userId, collection) {
     return _get(userId, collection) || [];
   }
 
   function getById(userId, collection, id) {
-    const all = getAll(userId, collection);
-    return all.find(item => item.id === id) || null;
+    return getAll(userId, collection).find(i => i.id === id) || null;
   }
 
   function save(userId, collection, item) {
+    // 1. Salvar localmente (imediato, síncrono)
     const all = getAll(userId, collection);
     const idx = all.findIndex(i => i.id === item.id);
+    const now = new Date().toISOString();
     if (idx >= 0) {
-      all[idx] = { ...all[idx], ...item, updatedAt: new Date().toISOString() };
+      all[idx] = { ...all[idx], ...item, updatedAt: now };
     } else {
-      all.push({ ...item, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      all.push({ ...item, createdAt: now, updatedAt: now });
     }
-    return _set(userId, collection, all);
+    _set(userId, collection, all);
+
+    // 2. Sincronizar com Firestore em background
+    if (window.PC && window.PC.Firebase) {
+      _showSyncing();
+      const itemToSync = idx >= 0 ? all[idx] : all[all.length - 1];
+      window.PC.Firebase.saveItem(userId, collection, itemToSync)
+        .then(_showSynced)
+        .catch(err => {
+          console.warn('[Storage] Firestore sync failed:', err);
+          _showSyncError();
+        });
+    }
+
+    return true;
   }
 
   function remove(userId, collection, id) {
+    // 1. Remover localmente
     const all = getAll(userId, collection).filter(i => i.id !== id);
-    return _set(userId, collection, all);
+    _set(userId, collection, all);
+
+    // 2. Remover no Firestore em background
+    if (window.PC && window.PC.Firebase) {
+      _showSyncing();
+      window.PC.Firebase.deleteItem(userId, collection, id)
+        .then(_showSynced)
+        .catch(err => {
+          console.warn('[Storage] Firestore delete failed:', err);
+          _showSyncError();
+        });
+    }
+
+    return true;
   }
 
   function clearCollection(userId, collection) {
@@ -83,68 +124,44 @@ window.PC.Storage = (function () {
     };
     const saved = _get(userId, 'settings');
     if (!saved) return defaults;
-    // Deep merge
     return {
-      ...defaults,
-      ...saved,
-      taxes: { ...defaults.taxes, ...(saved.taxes || {}) },
+      ...defaults, ...saved,
+      taxes:      { ...defaults.taxes,      ...(saved.taxes      || {}) },
       categories: { ...defaults.categories, ...(saved.categories || {}) }
     };
   }
 
   function saveSettings(userId, settings) {
-    return _set(userId, 'settings', settings);
+    _set(userId, 'settings', settings);
+
+    // Sync to Firestore
+    if (window.PC && window.PC.Firebase) {
+      _showSyncing();
+      window.PC.Firebase.saveSettings(userId, settings)
+        .then(_showSynced)
+        .catch(err => {
+          console.warn('[Storage] Settings sync failed:', err);
+          _showSyncError();
+        });
+    }
+
+    return true;
   }
 
-  /* ─── Users ─── */
+  /* ─── Legacy user system (não usado com Firebase, mantido por compatibilidade) ─── */
 
-  function getUsers() {
-    try {
-      const raw = localStorage.getItem(PREFIX + 'users');
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) { return []; }
-  }
-
-  function saveUsers(users) {
-    try {
-      localStorage.setItem(PREFIX + 'users', JSON.stringify(users));
-      return true;
-    } catch (e) { return false; }
-  }
-
-  function getUserByEmail(email) {
-    return getUsers().find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
-  }
-
-  function getUserById(id) {
-    return getUsers().find(u => u.id === id) || null;
-  }
+  function getUsers()              { try { return JSON.parse(localStorage.getItem(PREFIX + 'users') || '[]'); } catch(e) { return []; } }
+  function saveUsers(users)        { try { localStorage.setItem(PREFIX + 'users', JSON.stringify(users)); return true; } catch(e) { return false; } }
+  function getUserByEmail(email)   { return getUsers().find(u => u.email?.toLowerCase() === email?.toLowerCase()) || null; }
+  function getUserById(id)         { return getUsers().find(u => u.id === id) || null; }
 
   /* ─── Session ─── */
-
-  function getSession() {
-    try {
-      const raw = sessionStorage.getItem(PREFIX + 'session');
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
-  }
-
-  function saveSession(userData) {
-    try {
-      sessionStorage.setItem(PREFIX + 'session', JSON.stringify(userData));
-      return true;
-    } catch (e) { return false; }
-  }
-
-  function clearSession() {
-    sessionStorage.removeItem(PREFIX + 'session');
-  }
+  function getSession()            { try { return JSON.parse(sessionStorage.getItem(PREFIX + 'session')); } catch(e) { return null; } }
+  function saveSession(data)       { try { sessionStorage.setItem(PREFIX + 'session', JSON.stringify(data)); return true; } catch(e) { return false; } }
+  function clearSession()          { sessionStorage.removeItem(PREFIX + 'session'); }
 
   /* ─── ID Generator ─── */
-
-  function generateId() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  }
+  function generateId()            { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   return {
     getAll, getById, save, remove, clearCollection,

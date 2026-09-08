@@ -1,119 +1,159 @@
 /* =====================================================
-   PREÇO CERTO — Auth Module
-   SHA-256 hashing • Session management
+   PREÇO CERTO — Auth Module (Firebase Auth)
    ===================================================== */
 window.PC = window.PC || {};
 
 window.PC.Auth = (function () {
 
-  const S = window.PC.Storage;
+  function _auth() { return window.PC.Firebase.getAuth(); }
 
-  /* ─── SHA-256 using Web Crypto API ─── */
-  async function hashPassword(password) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password + '_precoCertoSalt2024');
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  /* ─── Get current user ─── */
-  function currentUser() {
-    return S.getSession();
-  }
-
-  function isLoggedIn() {
-    return !!S.getSession();
-  }
-
-  /* ─── Register ─── */
-  async function register({ name, email, password }) {
-    email = email.trim().toLowerCase();
-    name  = name.trim();
-
-    if (!name || !email || !password) {
-      return { ok: false, error: 'Preencha todos os campos.' };
-    }
-    if (password.length < 6) {
-      return { ok: false, error: 'Senha deve ter no mínimo 6 caracteres.' };
-    }
-    const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRx.test(email)) {
-      return { ok: false, error: 'E-mail inválido.' };
-    }
-
-    const existing = S.getUserByEmail(email);
-    if (existing) {
-      return { ok: false, error: 'E-mail já cadastrado.' };
-    }
-
-    const passwordHash = await hashPassword(password);
-    const user = {
-      id:           S.generateId(),
-      name,
-      email,
-      passwordHash,
-      createdAt:    new Date().toISOString()
+  /* ─── Tradução de erros Firebase ─── */
+  function _translateError(code) {
+    const map = {
+      'auth/user-not-found':                      'E-mail não encontrado.',
+      'auth/wrong-password':                       'Senha incorreta.',
+      'auth/invalid-credential':                   'E-mail ou senha incorretos.',
+      'auth/email-already-in-use':                 'Este e-mail já está cadastrado.',
+      'auth/invalid-email':                        'E-mail inválido.',
+      'auth/weak-password':                        'Senha muito fraca (mínimo 6 caracteres).',
+      'auth/too-many-requests':                    'Muitas tentativas. Aguarde alguns minutos.',
+      'auth/network-request-failed':               'Sem conexão. Verifique sua internet.',
+      'auth/operation-not-allowed':                'Método de login não habilitado no Firebase.',
+      'auth/popup-blocked':                        'Popup bloqueado pelo navegador. Permita popups para este site.',
+      'auth/popup-closed-by-user':                 null, // silencioso
+      'auth/account-exists-with-different-credential': 'Este e-mail já está cadastrado com outro método de login.',
+      'auth/cancelled-popup-request':              null, // silencioso
     };
+    return map[code] !== undefined ? map[code] : 'Erro ao autenticar. Tente novamente.';
+  }
 
-    const users = S.getUsers();
-    users.push(user);
-    S.saveUsers(users);
+  /* ─── Sessão ─── */
+  function _saveSession(user) {
+    const data = { id: user.uid, name: user.displayName || user.email, email: user.email };
+    sessionStorage.setItem('precoCerto_session', JSON.stringify(data));
+    return data;
+  }
 
-    const sessionData = { id: user.id, name: user.name, email: user.email };
-    S.saveSession(sessionData);
+  function currentUser() {
+    try {
+      const raw = sessionStorage.getItem('precoCerto_session');
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
 
-    return { ok: true, user: sessionData };
+  function isLoggedIn() { return !!currentUser(); }
+
+  /* ─── Cadastro ─── */
+  async function register({ name, email, password }) {
+    name  = (name  || '').trim();
+    email = (email || '').trim().toLowerCase();
+
+    if (!name || !email || !password) return { ok: false, error: 'Preencha todos os campos.' };
+    if (password.length < 6)          return { ok: false, error: 'Senha deve ter no mínimo 6 caracteres.' };
+
+    try {
+      const cred = await _auth().createUserWithEmailAndPassword(email, password);
+      await cred.user.updateProfile({ displayName: name });
+
+      const sessionData = _saveSession({ uid: cred.user.uid, displayName: name, email });
+
+      // Salvar perfil no Firestore em background
+      PC.Firebase.saveProfile(cred.user.uid, {
+        name, email, createdAt: new Date().toISOString()
+      }).catch(console.warn);
+
+      return { ok: true, user: sessionData };
+    } catch (e) {
+      console.error('[Auth] register error:', e);
+      return { ok: false, error: _translateError(e.code) };
+    }
   }
 
   /* ─── Login ─── */
   async function login({ email, password }) {
-    email = email.trim().toLowerCase();
+    email = (email || '').trim().toLowerCase();
 
-    if (!email || !password) {
-      return { ok: false, error: 'Preencha todos os campos.' };
+    if (!email || !password) return { ok: false, error: 'Preencha todos os campos.' };
+
+    try {
+      const cred = await _auth().signInWithEmailAndPassword(email, password);
+      const sessionData = _saveSession(cred.user);
+      return { ok: true, user: sessionData };
+    } catch (e) {
+      console.error('[Auth] login error:', e);
+      return { ok: false, error: _translateError(e.code) };
     }
-
-    const user = S.getUserByEmail(email);
-    if (!user) {
-      return { ok: false, error: 'E-mail não encontrado.' };
-    }
-
-    const hash = await hashPassword(password);
-    if (hash !== user.passwordHash) {
-      return { ok: false, error: 'Senha incorreta.' };
-    }
-
-    const sessionData = { id: user.id, name: user.name, email: user.email };
-    S.saveSession(sessionData);
-
-    return { ok: true, user: sessionData };
   }
 
   /* ─── Logout ─── */
   function logout() {
-    S.clearSession();
+    _auth().signOut().catch(console.warn);
+    sessionStorage.removeItem('precoCerto_session');
     window.location.href = 'login.html';
   }
 
-  /* ─── Guard: redirect if not logged in ─── */
-  function requireAuth() {
-    if (!isLoggedIn()) {
-      window.location.href = 'login.html';
-      return false;
+  /* ─── Login com Google ─── */
+  async function loginWithGoogle() {
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      // Pedir sempre qual conta Google usar
+      provider.setCustomParameters({ prompt: 'select_account' });
+
+      const result = await _auth().signInWithPopup(provider);
+      const sessionData = _saveSession(result.user);
+
+      // Salvar perfil no Firestore se for primeiro acesso
+      PC.Firebase.saveProfile(result.user.uid, {
+        name:      result.user.displayName || result.user.email,
+        email:     result.user.email,
+        photo:     result.user.photoURL || null,
+        updatedAt: new Date().toISOString()
+      }).catch(console.warn);
+
+      return { ok: true, user: sessionData };
+    } catch (e) {
+      const msg = _translateError(e.code);
+      // null = erro silencioso (usuário fechou o popup)
+      if (msg === null) return { ok: false, cancelled: true };
+      console.error('[Auth] Google login error:', e);
+      return { ok: false, error: msg };
     }
-    return true;
   }
 
-  /* ─── Guard: redirect if already logged in ─── */
-  function requireGuest() {
-    if (isLoggedIn()) {
-      window.location.href = 'index.html';
-      return false;
-    }
-    return true;
+  /* ─── Guards ─── */
+  // Usado em index.html — aguarda o Firebase resolver o estado de auth
+  function onAuthReady(callback) {
+    _auth().onAuthStateChanged(user => {
+      if (user) {
+        const sessionData = _saveSession(user);
+        callback(sessionData);
+      } else {
+        sessionStorage.removeItem('precoCerto_session');
+        window.location.href = 'login.html';
+      }
+    });
   }
 
-  return { hashPassword, currentUser, isLoggedIn, register, login, logout, requireAuth, requireGuest };
+  // Usado em login.html — se já logado, redireciona
+  function onGuestReady(callback) {
+    _auth().onAuthStateChanged(user => {
+      if (user) {
+        window.location.href = 'index.html';
+      } else {
+        callback();
+      }
+    });
+  }
+
+  // Compatibilidade com código existente
+  function requireAuth()  { return isLoggedIn(); }
+  function requireGuest() { return !isLoggedIn(); }
+
+  return {
+    currentUser, isLoggedIn,
+    register, login, loginWithGoogle, logout,
+    onAuthReady, onGuestReady,
+    requireAuth, requireGuest
+  };
 
 })();

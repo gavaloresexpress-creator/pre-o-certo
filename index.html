@@ -4,17 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Preço Certo — Precificação Profissional</title>
-  <meta name="description" content="Sistema completo de precificação para produtos, serviços, receitas e fichas técnicas. Calcule custo, markup, margem bruta e líquida.">
+  <meta name="description" content="Sistema completo de precificação para produtos, serviços, receitas e fichas técnicas.">
 
-  <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-
-  <!-- Styles -->
   <link rel="stylesheet" href="css/style.css">
 
-  <!-- External Libraries (CDN) -->
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <!-- jsPDF + AutoTable -->
@@ -29,13 +25,13 @@
 
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
-      <!-- Rendered by app.js -->
-      <div style="padding:24px;text-align:center">
-        <div class="spinner"></div>
+      <div style="padding:32px;text-align:center">
+        <div class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px"></div>
+        <p style="color:var(--text-muted);font-size:0.8rem">Carregando…</p>
       </div>
     </aside>
 
-    <!-- Overlay (mobile) -->
+    <!-- Overlay mobile -->
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
     <!-- Main Content -->
@@ -47,11 +43,15 @@
           <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
             <i class="fa-solid fa-bars"></i>
           </button>
-          <div>
-            <div class="page-title" id="topbar-title">Dashboard</div>
-          </div>
+          <div class="page-title" id="topbar-title">Dashboard</div>
         </div>
-        <div class="topbar-right">
+        <div class="topbar-right" style="gap:14px">
+          <!-- Indicador de sincronização -->
+          <div id="sync-indicator"
+               title="Aguardando sincronização…"
+               style="font-size:1rem;color:var(--text-muted);cursor:default;transition:color 0.3s">
+            <i class="fa-solid fa-rotate fa-spin"></i>
+          </div>
           <div class="tooltip-wrap">
             <button class="btn btn-ghost btn-sm" onclick="PC.Auth.logout()">
               <i class="fa-solid fa-right-from-bracket"></i>
@@ -64,22 +64,26 @@
       <!-- Page Content -->
       <div class="page-content">
         <div id="main-content">
-          <!-- Modules render here -->
           <div style="display:flex;align-items:center;justify-content:center;height:60vh;flex-direction:column;gap:16px">
             <div class="spinner" style="width:40px;height:40px;border-width:3px"></div>
-            <p style="color:var(--text-muted)">Carregando…</p>
+            <p style="color:var(--text-muted)">Autenticando e sincronizando dados…</p>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Toast Container (created by UI module) -->
   <div class="toast-container" id="toast-container"></div>
 
-  <!-- ─── Scripts (order matters!) ─── -->
+  <!-- Firebase CDN (compat) — DEVE vir primeiro -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <!-- App Scripts (ordem importa) -->
   <script src="js/storage.js"></script>
   <script src="js/formatters.js"></script>
+  <script src="js/firebase.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/calculations.js"></script>
   <script src="js/export.js"></script>
@@ -92,7 +96,7 @@
   <script src="js/modules/fichas.js"></script>
   <script src="js/modules/settings.js"></script>
 
-  <!-- App Router (must be last) -->
+  <!-- Router (último) -->
   <script src="js/app.js"></script>
 </body>
 </html>
