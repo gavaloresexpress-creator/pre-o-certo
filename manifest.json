@@ -1,0 +1,25 @@
+{
+  "name": "Preço Certo",
+  "short_name": "Preço Certo",
+  "description": "Sistema profissional de precificação para produtos, serviços, receitas e fichas técnicas.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#080a10",
+  "theme_color": "#7c3aed",
+  "orientation": "portrait-primary",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icons/icon.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
