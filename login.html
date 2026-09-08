@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preço Certo — Login</title>
+  <meta name="description" content="Sistema profissional de precificação para produtos, serviços, receitas e fichas técnicas. Calcule custos, margens e lucros automaticamente.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-body">
+
+  <div class="auth-bg"></div>
+
+  <!-- Floating orbs for decoration -->
+  <div style="position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0">
+    <div style="position:absolute;width:400px;height:400px;background:radial-gradient(circle,rgba(124,58,237,0.12) 0%,transparent 70%);top:20%;right:10%;border-radius:50%;animation:pulse 4s ease-in-out infinite"></div>
+    <div style="position:absolute;width:300px;height:300px;background:radial-gradient(circle,rgba(79,70,229,0.1) 0%,transparent 70%);bottom:15%;left:5%;border-radius:50%;animation:pulse 5s ease-in-out 1s infinite"></div>
+  </div>
+
+  <div class="auth-container">
+    <div class="auth-card">
+      <!-- Logo -->
+      <div class="auth-logo">
+        <div class="auth-logo-icon"><i class="fa-solid fa-tags"></i></div>
+        <div>
+          <h1>Preço Certo</h1>
+          <p>Precificação Profissional</p>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Entrar</button>
+        <button class="auth-tab" id="tab-register" onclick="switchTab('register')">Criar Conta</button>
+      </div>
+
+      <!-- Login Form -->
+      <form class="auth-form" id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-email">E-mail</label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-envelope"></i>
+            <input type="email" class="form-control" id="login-email" placeholder="seu@email.com" autocomplete="email" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Senha</label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-lock"></i>
+            <input type="password" class="form-control" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+            <button type="button" class="toggle-pw" id="toggle-login-pw" aria-label="Mostrar senha">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="auth-error" id="login-error"></div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-btn">
+          <i class="fa-solid fa-right-to-bracket"></i> Entrar
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form class="auth-form hidden" id="register-form" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-name">Nome completo</label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-user"></i>
+            <input type="text" class="form-control" id="reg-name" placeholder="Seu nome" autocomplete="name" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-email">E-mail</label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-envelope"></i>
+            <input type="email" class="form-control" id="reg-email" placeholder="seu@email.com" autocomplete="email" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Senha <small style="color:var(--text-muted)">(mín. 6 caracteres)</small></label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-lock"></i>
+            <input type="password" class="form-control" id="reg-password" placeholder="••••••••" autocomplete="new-password" required>
+            <button type="button" class="toggle-pw" id="toggle-reg-pw" aria-label="Mostrar senha">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-password2">Confirmar Senha</label>
+          <div class="input-icon-wrap">
+            <i class="icon fa-solid fa-lock"></i>
+            <input type="password" class="form-control" id="reg-password2" placeholder="••••••••" autocomplete="new-password" required>
+          </div>
+        </div>
+        <div class="auth-error" id="reg-error"></div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="reg-btn">
+          <i class="fa-solid fa-user-plus"></i> Criar Conta
+        </button>
+      </form>
+
+      <!-- Footer note -->
+      <div style="margin-top:20px;text-align:center;font-size:0.75rem;color:var(--text-muted)">
+        <i class="fa-solid fa-shield-halved"></i> Seus dados ficam armazenados localmente no seu dispositivo.
+      </div>
+    </div>
+  </div>
+
+  <!-- Load scripts -->
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // ─── Redirect if already logged in ───
+    document.addEventListener('DOMContentLoaded', () => {
+      PC.Auth.requireGuest();
+
+      // Toggle password visibility
+      document.getElementById('toggle-login-pw')?.addEventListener('click', () => {
+        const inp = document.getElementById('login-password');
+        const icon = document.querySelector('#toggle-login-pw i');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+      });
+      document.getElementById('toggle-reg-pw')?.addEventListener('click', () => {
+        const inp = document.getElementById('reg-password');
+        const icon = document.querySelector('#toggle-reg-pw i');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+      });
+    });
+
+    function switchTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-register').classList.toggle('active', !isLogin);
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('login-error').classList.remove('show');
+      document.getElementById('reg-error').classList.remove('show');
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Entrando…';
+
+      const email    = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      const result = await PC.Auth.login({ email, password });
+
+      if (result.ok) {
+        window.location.href = 'index.html';
+      } else {
+        showError('login-error', result.error);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar';
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const btn = document.getElementById('reg-btn');
+
+      const password  = document.getElementById('reg-password').value;
+      const password2 = document.getElementById('reg-password2').value;
+
+      if (password !== password2) {
+        showError('reg-error', 'As senhas não coincidem.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Criando conta…';
+
+      const result = await PC.Auth.register({
+        name:     document.getElementById('reg-name').value,
+        email:    document.getElementById('reg-email').value,
+        password
+      });
+
+      if (result.ok) {
+        window.location.href = 'index.html';
+      } else {
+        showError('reg-error', result.error);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Criar Conta';
+      }
+    }
+  </script>
+</body>
+</html>
