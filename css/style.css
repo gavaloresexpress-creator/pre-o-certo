@@ -714,6 +714,7 @@ tr:last-child td { border-bottom: none; }
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--t) var(--ease);
+  overflow-y: auto;
 }
 .modal-overlay.show {
   opacity: 1;
@@ -727,6 +728,7 @@ tr:last-child td { border-bottom: none; }
   max-width: 640px;
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   box-shadow: var(--shadow-lg);
   transform: translateY(20px) scale(0.97);
   transition: transform var(--t) var(--ease);
@@ -764,7 +766,7 @@ tr:last-child td { border-bottom: none; }
   font-size: 0.9rem;
 }
 .modal-close:hover { background: var(--danger-bg); color: var(--danger); }
-.modal-body { padding: 24px; }
+.modal-body { padding: 24px; overflow-x: hidden; }
 .modal-footer {
   padding: 16px 24px;
   border-top: 1px solid var(--border);
@@ -1176,6 +1178,117 @@ tr:last-child td { border-bottom: none; }
   .topbar       { padding: 0 16px; }
   .item-row.ingredient-row { grid-template-columns: 1fr; }
   .results-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* ─── Modal mobile adjustments ─── */
+  .modal-overlay { padding: 8px; }
+  .modal {
+    max-height: 94vh;
+    border-radius: var(--r-lg);
+  }
+  .modal-header {
+    padding: 16px 16px 14px;
+  }
+  .modal-title {
+    font-size: 1rem;
+    gap: 8px;
+    min-width: 0;
+  }
+  .modal-body {
+    padding: 16px;
+  }
+  .modal-footer {
+    padding: 14px 16px;
+  }
+
+  /* ─── Mode Switcher stack on small screens ─── */
+  .pricing-mode-switch {
+    flex-direction: column;
+  }
+  .mode-switch-btn {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    gap: 6px;
+  }
+  .mode-badge {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+  }
+
+  /* ─── Section cards compact ─── */
+  .modal-section-card {
+    padding: 14px 14px;
+  }
+  .modal-section-title {
+    font-size: 0.75rem;
+    word-break: break-word;
+  }
+
+  /* ─── Form labels prevent overflow ─── */
+  .form-group label {
+    font-size: 0.72rem;
+    word-break: break-word;
+    hyphens: auto;
+  }
+
+  /* ─── Linked inputs stack vertical ─── */
+  .linked-inputs-wrap {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .linked-arrow {
+    padding-top: 0;
+    text-align: center;
+  }
+
+  /* ─── Results panel compact ─── */
+  .results-panel {
+    padding: 14px;
+  }
+
+  /* ─── Price breakdown compact ─── */
+  .price-breakdown-card {
+    padding: 14px;
+  }
+  .price-hero-value {
+    font-size: 1.4rem;
+  }
+  .breakdown-legend {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 0.7rem;
+  }
+  .didactic-card {
+    padding: 12px 14px;
+  }
+  .didactic-message {
+    padding: 10px 12px;
+    font-size: 0.78rem;
+  }
+
+  /* ─── Expense chips compact ─── */
+  .expense-chips {
+    gap: 6px;
+  }
+  .expense-chip {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+
+  /* ─── Subtotal bar ─── */
+  .subtotal-bar {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  /* ─── Item rows ─── */
+  .item-row {
+    padding: 10px;
+  }
+  .item-row.expense-row {
+    grid-template-columns: 1fr auto;
+  }
 }
 
 /* ─── Overlay for mobile sidebar ─── */
@@ -1261,6 +1374,7 @@ input[type=range]::-webkit-slider-thumb {
   gap: 4px;
   margin-bottom: 20px;
   border: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .mode-switch-btn {
@@ -1268,15 +1382,20 @@ input[type=range]::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  font-size: 0.85rem;
+  gap: 6px;
+  padding: 10px 10px;
+  font-size: 0.82rem;
   font-weight: 600;
   border-radius: var(--r-sm);
   color: var(--text-secondary);
   background: transparent;
   transition: all var(--t) var(--ease);
   cursor: pointer;
+  text-align: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  word-break: break-word;
+  line-height: 1.3;
 }
 
 .mode-switch-btn:hover:not(.active) {
