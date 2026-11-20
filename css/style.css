@@ -1246,3 +1246,255 @@ input[type=range]::-webkit-slider-thumb {
 .tab-btn:hover:not(.active) { color: var(--text-secondary); }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
+
+
+/* =====================================================
+   PREÇO CERTO — Ultra-Intuitive Pricing & Nominal Costs UI
+   ===================================================== */
+
+/* ─── Mode Switcher (R$ vs %) ─── */
+.pricing-mode-switch {
+  display: flex;
+  background: var(--bg-tertiary);
+  border-radius: var(--r-md);
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+}
+
+.mode-switch-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  background: transparent;
+  transition: all var(--t) var(--ease);
+  cursor: pointer;
+}
+
+.mode-switch-btn:hover:not(.active) {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.mode-switch-btn.active {
+  background: var(--accent-grad);
+  color: #fff;
+  box-shadow: var(--shadow-acc);
+}
+
+.mode-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--success);
+  color: #000;
+  letter-spacing: 0.05em;
+}
+
+/* ─── Modal Section Card ─── */
+.modal-section-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  transition: border-color var(--t);
+}
+
+.modal-section-card:hover {
+  border-color: var(--border-hover);
+}
+
+.modal-section-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-section-title i {
+  color: var(--accent-light);
+}
+
+/* ─── Subtotal Bar ─── */
+.subtotal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.subtotal-bar strong {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+/* ─── Linked Inputs (Lucro R$ <-> Margem %) ─── */
+.linked-inputs-wrap {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.linked-arrow {
+  color: var(--accent-light);
+  font-size: 1rem;
+  padding-top: 20px;
+}
+
+/* ─── Expense Chips ─── */
+.expense-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.expense-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--t) var(--ease);
+}
+
+.expense-chip i {
+  color: var(--accent-light);
+}
+
+.expense-chip:hover {
+  border-color: var(--accent);
+  color: #fff;
+  background: rgba(124, 58, 237, 0.16);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.2);
+}
+
+/* ─── Didactic Explainer & Raio-X do Preço ─── */
+.didactic-card {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(79, 70, 229, 0.06) 100%);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--r-lg);
+  padding: 16px 20px;
+}
+
+.price-breakdown-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  margin-top: 18px;
+}
+
+.price-hero-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.price-hero-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.price-hero-value {
+  font-size: 1.8rem;
+  font-weight: 900;
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.2;
+}
+
+.breakdown-bar-wrap {
+  height: 14px;
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+  background: rgba(255, 255, 255, 0.05);
+  margin: 12px 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.breakdown-segment {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.seg-direct   { background: #10b981; } /* Custos Diretos / Insumos */
+.seg-fixed    { background: #f59e0b; } /* Contas Fixas */
+.seg-tax      { background: #ef4444; } /* Impostos & Cartão */
+.seg-profit   { background: #8b5cf6; } /* Lucro Limpo */
+
+.breakdown-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  font-size: 0.75rem;
+  margin-top: 8px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.didactic-message {
+  background: var(--bg-tertiary);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  border-left: 3px solid var(--success);
+  margin-top: 14px;
+}
+
+.didactic-message strong {
+  color: #fff;
+}

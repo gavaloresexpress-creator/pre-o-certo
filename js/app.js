@@ -55,6 +55,8 @@ window.PC.App = (function () {
       PC.Services.init(_userId, _settings);
       PC.Recipes.init(_userId, _settings);
       PC.Fichas.init(_userId, _settings);
+      PC.Expenses.init(_userId, _settings);
+      PC.Quotes.init(_userId, _settings);
       PC.Settings.init(_userId, _settings);
 
       renderSidebar(user);
@@ -168,6 +170,14 @@ window.PC.App = (function () {
             <span>Fichas Técnicas</span>
             <span class="nav-badge hidden">0</span>
           </div>
+          <div class="nav-item" data-nav="expenses" onclick="PC.App.navigate('expenses')">
+            <i class="nav-icon fa-solid fa-receipt"></i>
+            <span>Minhas Contas</span>
+          </div>
+          <div class="nav-item" data-nav="quotes" onclick="PC.App.navigate('quotes')">
+            <i class="nav-icon fa-solid fa-file-invoice-dollar"></i>
+            <span>Orçamentos</span>
+          </div>
         </div>
         <div class="nav-section">
           <div class="nav-label">Sistema</div>
@@ -200,7 +210,8 @@ window.PC.App = (function () {
 
     const titles = {
       dashboard: 'Dashboard', products: 'Produtos', services: 'Serviços',
-      recipes: 'Receitas', fichas: 'Fichas Técnicas', settings: 'Configurações'
+      recipes: 'Receitas', fichas: 'Fichas Técnicas', expenses: 'Minhas Contas & Despesas Fixas',
+      quotes: 'Orçamentos & Propostas Comerciais', settings: 'Configurações'
     };
     const pageTitle = document.getElementById('topbar-title');
     if (pageTitle) pageTitle.textContent = titles[page] || 'Preço Certo';
@@ -214,6 +225,8 @@ window.PC.App = (function () {
       case 'services':  PC.Services.render(content);   break;
       case 'recipes':   PC.Recipes.render(content);    break;
       case 'fichas':    PC.Fichas.render(content);     break;
+      case 'expenses':  PC.Expenses.render(content);   break;
+      case 'quotes':    PC.Quotes.render(content);     break;
       case 'settings':  PC.Settings.render(content);   break;
       default:          PC.Dashboard.render(content);
     }
@@ -227,6 +240,8 @@ window.PC.App = (function () {
     PC.Services.refresh(_settings);
     PC.Recipes.refresh(_settings);
     PC.Fichas.refresh(_settings);
+    PC.Expenses.refresh(_settings);
+    PC.Quotes.refresh(_settings);
     PC.Settings.refresh(_settings);
 
     const logoText = document.querySelector('.sidebar-logo-text h2');

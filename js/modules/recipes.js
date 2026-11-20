@@ -1,5 +1,5 @@
 /* =====================================================
-   PREÇO CERTO — Recipes Module (Receitas Culinárias)
+   PREÇO CERTO — Recipes Module (with Nominal Gastos: Gás, Luz, Deslocamento, etc.)
    ===================================================== */
 window.PC = window.PC || {};
 
@@ -11,15 +11,16 @@ window.PC.Recipes = (function () {
   const UI   = () => window.PC.UI;
   const Exp  = () => window.PC.Export;
 
-  let _userId    = null;
-  let _settings  = {};
-  let _items     = [];
-  let _editingId = null;
+  let _userId      = null;
+  let _settings    = {};
+  let _items       = [];
+  let _editingId   = null;
   let _ingredients = [];
+  let _lastProfitTyped = 'percent';
 
-  function init(userId, settings) { _userId = userId; _settings = settings; }
+  function init(userId, settings) { _userId = userId; _settings = settings || {}; }
   function load() { _items = S().getAll(_userId, 'recipes'); }
-  function refresh(settings) { _settings = settings; }
+  function refresh(settings) { _settings = settings || {}; }
 
   /* ─── Render ─── */
   function render(container) {
@@ -30,7 +31,7 @@ window.PC.Recipes = (function () {
         <div class="page-header">
           <div>
             <h2><i class="fa-solid fa-utensils" style="color:var(--accent-light)"></i> Receitas</h2>
-            <p>Precifique receitas culinárias com lista de ingredientes</p>
+            <p>Precifique bolos, doces, salgados e pratos calculando ingredientes, gás, luz, mão de obra e embalagem</p>
           </div>
           <div class="page-actions">
             <div class="export-bar">
@@ -55,7 +56,7 @@ window.PC.Recipes = (function () {
 
         <div class="card">
           <div class="table-wrap">
-            <table>
+            <table id="rec-table">
               <thead>
                 <tr>
                   <th>Nome</th>
@@ -63,10 +64,10 @@ window.PC.Recipes = (function () {
                   <th>Rendimento</th>
                   <th>Custo/Porção</th>
                   <th>Preço/Porção</th>
+                  <th>Receita Total</th>
                   <th>Markup</th>
-                  <th>Mg. Bruta</th>
                   <th>Mg. Líquida</th>
-                  <th>Lucro Líq.</th>
+                  <th>Lucro Lote (R$)</th>
                   <th></th>
                 </tr>
               </thead>
@@ -78,19 +79,19 @@ window.PC.Recipes = (function () {
         <div id="rec-empty" class="empty-state hidden">
           <div class="empty-icon"><i class="fa-solid fa-bowl-food"></i></div>
           <h3>Nenhuma receita cadastrada</h3>
-          <p>Adicione ingredientes e calcule o custo por porção automaticamente</p>
+          <p>Cadastre sua primeira receita para precificar com precisão seus ingredientes e custos</p>
           <button class="btn btn-primary" id="rec-add-empty"><i class="fa-solid fa-plus"></i> Adicionar Receita</button>
         </div>
       </div>`;
 
-    renderTable('', '');
+    renderTable('');
     bindEvents();
   }
 
   function renderTable(filter, catFilter) {
     const tbody = document.getElementById('rec-tbody');
     const empty = document.getElementById('rec-empty');
-    const card  = document.querySelector('#rec-tbody')?.closest('.card');
+    const card  = document.querySelector('.card');
     if (!tbody) return;
 
     let items = _items;
@@ -109,22 +110,23 @@ window.PC.Recipes = (function () {
     tbody.innerHTML = items.map(item => {
       const r   = Calc().calcRecipe(item, _settings);
       const mCl = Fmt().marginClass(r.netMargin);
+      const totalNet = (r.netProfit || 0) * (parseFloat(item.yield) || 1);
       return `
         <tr>
-          <td class="text-primary">${item.name}</td>
-          <td><span class="badge badge-green">${item.category || '—'}</span></td>
+          <td class="text-primary"><strong>${item.name}</strong></td>
+          <td><span class="badge badge-purple">${item.category || '—'}</span></td>
           <td>${item.yield || 1} ${item.yieldUnit || 'porções'}</td>
           <td>${Fmt().currency(r.costPerPortion)}</td>
-          <td><strong style="color:var(--accent-light)">${Fmt().currency(r.suggestedPrice)}</strong></td>
+          <td><strong style="color:var(--accent-light);font-size:1.05rem">${Fmt().currency(r.suggestedPrice)}</strong></td>
+          <td>${Fmt().currency(r.suggestedPriceTotal)}</td>
           <td>${(r.markup||0).toFixed(2)}x</td>
-          <td><span class="badge ${r.grossMargin>=20?'badge-green':r.grossMargin>=10?'badge-yellow':'badge-red'}">${Fmt().percent(r.grossMargin)}</span></td>
-          <td class="${mCl}">${Fmt().percent(r.netMargin)}</td>
-          <td class="${mCl}">${Fmt().currency(r.netProfit)}</td>
+          <td class="${mCl}"><strong>${Fmt().percent(r.netMargin)}</strong></td>
+          <td class="${mCl}"><strong>${Fmt().currency(totalNet)}</strong></td>
           <td>
             <div class="td-actions">
-              <button class="btn btn-ghost btn-sm" onclick="PC.Recipes.openDetail('${item.id}')"><i class="fa-solid fa-file-pdf"></i></button>
-              <button class="btn btn-ghost btn-sm" onclick="PC.Recipes.openEdit('${item.id}')"><i class="fa-solid fa-pen"></i></button>
-              <button class="btn btn-danger btn-sm" onclick="PC.Recipes.remove('${item.id}')"><i class="fa-solid fa-trash"></i></button>
+              <button class="btn btn-ghost btn-sm" onclick="PC.Recipes.openDetail('${item.id}')" title="Ver Raio-X e PDF"><i class="fa-solid fa-chart-bar"></i></button>
+              <button class="btn btn-ghost btn-sm" onclick="PC.Recipes.openEdit('${item.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn btn-danger btn-sm" onclick="PC.Recipes.remove('${item.id}')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
             </div>
           </td>
         </tr>`;
@@ -134,8 +136,12 @@ window.PC.Recipes = (function () {
   function bindEvents() {
     document.getElementById('rec-add-btn')?.addEventListener('click', () => openModal());
     document.getElementById('rec-add-empty')?.addEventListener('click', () => openModal());
-    document.getElementById('rec-search')?.addEventListener('input', e => renderTable(e.target.value, document.getElementById('rec-cat-filter')?.value));
-    document.getElementById('rec-cat-filter')?.addEventListener('change', e => renderTable(document.getElementById('rec-search')?.value, e.target.value));
+    document.getElementById('rec-search')?.addEventListener('input', e => {
+      renderTable(e.target.value, document.getElementById('rec-cat-filter')?.value);
+    });
+    document.getElementById('rec-cat-filter')?.addEventListener('change', e => {
+      renderTable(document.getElementById('rec-search')?.value, e.target.value);
+    });
     document.getElementById('rec-print')?.addEventListener('click', () => Exp().printTable(_items,'recipes',Calc(),_settings,_settings.businessName));
     document.getElementById('rec-excel')?.addEventListener('click', () => Exp().toExcel(_items,'recipes',Calc(),_settings,_settings.businessName));
     document.getElementById('rec-pdf')?.addEventListener('click',   () => Exp().toPDF(_items,'recipes',Calc(),_settings,_settings.businessName));
@@ -143,10 +149,10 @@ window.PC.Recipes = (function () {
 
   /* ─── Modal ─── */
   function openModal(id) {
-    _editingId   = id || null;
-    const item   = id ? S().getById(_userId, 'recipes', id) : null;
-    const cats   = _settings.categories?.recipes || [];
-    const taxRate= Calc().getTaxRate(_settings);
+    _editingId = id || null;
+    const item    = id ? S().getById(_userId, 'recipes', id) : null;
+    const cats    = _settings.categories?.recipes || [];
+    const taxRate = Calc().getTaxRate(_settings);
 
     _ingredients = item?.ingredients ? JSON.parse(JSON.stringify(item.ingredients)) : [];
 
@@ -160,9 +166,9 @@ window.PC.Recipes = (function () {
           <div class="modal-body">
             <!-- Tabs -->
             <div class="tabs">
-              <button class="tab-btn active" data-tab="rec-tab-info">Informações</button>
-              <button class="tab-btn" data-tab="rec-tab-ingredients">Ingredientes</button>
-              <button class="tab-btn" data-tab="rec-tab-costs">Custos & Precificação</button>
+              <button class="tab-btn active" data-tab="rec-tab-info">1. Identificação & Rendimento</button>
+              <button class="tab-btn" data-tab="rec-tab-ingredients">2. Ingredientes</button>
+              <button class="tab-btn" data-tab="rec-tab-costs">3. Custos Diretos & Precificação</button>
             </div>
 
             <!-- Tab: Informações -->
@@ -170,7 +176,7 @@ window.PC.Recipes = (function () {
               <div class="form-grid">
                 <div class="form-group col-span-2">
                   <label>Nome da Receita *</label>
-                  <input type="text" class="form-control" id="rc-name" placeholder="Ex: Bolo de Chocolate" value="${item?.name||''}">
+                  <input type="text" class="form-control" id="rc-name" placeholder="Ex: Bolo de Chocolate com Brigadeiro" value="${item?.name||''}">
                 </div>
                 <div class="form-group">
                   <label>Categoria</label>
@@ -180,21 +186,22 @@ window.PC.Recipes = (function () {
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Rendimento (quantidade)</label>
-                  <input type="number" class="form-control" id="rc-yield" placeholder="10" min="0.01" step="0.1" value="${item?.yield||''}">
+                  <label>Rendimento do Lote (Quantidade)</label>
+                  <input type="number" class="form-control" id="rc-yield" placeholder="10" min="0.01" step="0.1" value="${item?.yield||10}">
                 </div>
                 <div class="form-group">
                   <label>Unidade de Rendimento</label>
                   <select class="form-control" id="rc-yield-unit">
-                    ${['porções','unidades','fatias','kg','g','L','mL'].map(u => `<option value="${u}" ${item?.yieldUnit===u?'selected':''}>${u}</option>`).join('')}
+                    ${['porções','fatias','unidades','potes','marmitas','kg','g','L','mL'].map(u => `<option value="${u}" ${(item?.yieldUnit||'porções')===u?'selected':''}>${u}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Perda / Desperdício (%)</label>
+                  <label>Perda / Desperdício Estimado (%)</label>
                   <div class="input-icon-wrap">
                     <span class="icon">%</span>
-                    <input type="number" class="form-control" id="rc-waste" placeholder="0" min="0" max="100" step="0.1" value="${item?.wastePct||0}">
+                    <input type="number" class="form-control" id="rc-waste" placeholder="0" min="0" max="100" step="0.5" value="${item?.wastePct||0}">
                   </div>
+                  <small style="color:var(--text-muted);font-size:0.75rem">Sobras de massa, cascas, aparas...</small>
                 </div>
               </div>
             </div>
@@ -209,9 +216,9 @@ window.PC.Recipes = (function () {
                 <div class="results-panel">
                   <h4><i class="fa-solid fa-list"></i> Resumo dos Ingredientes</h4>
                   <div class="results-grid">
-                    <div class="result-item"><div class="result-label">Custo Total Ingred.</div><div class="result-value" id="rc-ingr-total">R$ 0,00</div></div>
+                    <div class="result-item"><div class="result-label">Custo Total Ingredientes</div><div class="result-value" id="rc-ingr-total">R$ 0,00</div></div>
                     <div class="result-item"><div class="result-label">Após Desperdício</div><div class="result-value" id="rc-after-waste">R$ 0,00</div></div>
-                    <div class="result-item"><div class="result-label">Custo por Porção</div><div class="result-value highlight" id="rc-per-portion">—</div></div>
+                    <div class="result-item"><div class="result-label">Custo Ingred. por Porção</div><div class="result-value highlight" id="rc-per-portion">—</div></div>
                   </div>
                 </div>
               </div>
@@ -219,78 +226,140 @@ window.PC.Recipes = (function () {
 
             <!-- Tab: Custos & Precificação -->
             <div class="tab-panel" id="rec-tab-costs">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label>Custo de Embalagem (R$) por Lote</label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">R$</span>
-                    <input type="number" class="form-control" id="rc-packaging" placeholder="0,00" min="0" step="0.01" value="${item?.packagingCost||''}">
-                  </div>
+              
+              <!-- Gastos Nominais do Lote -->
+              <div class="modal-section-card">
+                <div class="modal-section-title">
+                  <i class="fa-solid fa-fire-burner"></i> Custos Operacionais do Lote (Gás, Luz, Embalagem, Ajudante)
                 </div>
-                <div class="form-group">
-                  <label>Mão de Obra (R$) por Lote</label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">R$</span>
-                    <input type="number" class="form-control" id="rc-labor" placeholder="0,00" min="0" step="0.01" value="${item?.laborCost||''}">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label>Gás de Cozinha Rateado (R$ por Lote)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon"><i class="fa-solid fa-fire"></i></span>
+                      <input type="number" class="form-control" id="rc-gas" placeholder="0,00" min="0" step="0.01" value="${item?.gasCost||''}">
+                    </div>
+                    <small style="color:var(--text-muted);font-size:0.75rem">Ex: R$ 3,50 de gás gasto nesta fornada</small>
                   </div>
-                </div>
-                <div class="form-group">
-                  <label>Impostos (%) <small style="color:var(--text-muted)">— ${taxRate.toFixed(1)}%</small></label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">%</span>
-                    <input type="number" class="form-control" id="rc-tax" min="0" max="100" step="0.1" value="${item?.taxRate ?? taxRate}">
+
+                  <div class="form-group">
+                    <label>Conta de Luz / Energia (R$ por Lote)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon"><i class="fa-solid fa-bolt"></i></span>
+                      <input type="number" class="form-control" id="rc-energy" placeholder="0,00" min="0" step="0.01" value="${item?.energyCost||''}">
+                    </div>
+                    <small style="color:var(--text-muted);font-size:0.75rem">Batedeira, forno elétrico, geladeira</small>
                   </div>
-                </div>
-                <div class="form-group">
-                  <label>Despesas Fixas (%)</label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">%</span>
-                    <input type="number" class="form-control" id="rc-fixed" min="0" max="100" step="0.1" value="${item?.fixedExpensesRate ?? _settings.fixedExpensesRate ?? 10}">
+
+                  <div class="form-group">
+                    <label>Custo de Embalagens / Potes (R$ por Lote)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon"><i class="fa-solid fa-box-open"></i></span>
+                      <input type="number" class="form-control" id="rc-packaging" placeholder="0,00" min="0" step="0.01" value="${item?.packagingCost||''}">
+                    </div>
+                    <small style="color:var(--text-muted);font-size:0.75rem">Formas, caixas, fitas, etiquetas</small>
                   </div>
-                </div>
-                <div class="form-group">
-                  <label>Despesas Variáveis (%)</label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">%</span>
-                    <input type="number" class="form-control" id="rc-var" min="0" max="100" step="0.1" value="${item?.variableExpensesRate ?? _settings.variableExpensesRate ?? 5}">
+
+                  <div class="form-group">
+                    <label>Mão de Obra / Ajudante (R$ por Lote)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon"><i class="fa-solid fa-user-group"></i></span>
+                      <input type="number" class="form-control" id="rc-labor" placeholder="0,00" min="0" step="0.01" value="${item?.laborCost||''}">
+                    </div>
+                    <small style="color:var(--text-muted);font-size:0.75rem">Remuneração ou valor pago por receita</small>
                   </div>
-                </div>
-                <div class="form-group">
-                  <label>Margem de Lucro Desejada (%)</label>
-                  <div class="input-icon-wrap">
-                    <span class="icon">%</span>
-                    <input type="number" class="form-control" id="rc-margin" min="0" max="99" step="0.1" value="${item?.desiredMargin||30}">
+
+                  <div class="form-group col-span-2">
+                    <label>Deslocamento / Frete de Entrega (R$)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon"><i class="fa-solid fa-truck"></i></span>
+                      <input type="number" class="form-control" id="rc-delivery" placeholder="0,00" min="0" step="0.01" value="${item?.deliveryCost||''}">
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div class="results-panel mt-20">
-                <h4><i class="fa-solid fa-calculator"></i> Resultado da Precificação</h4>
-                <div class="results-grid">
-                  <div class="result-item"><div class="result-label">Custo Total Lote</div><div class="result-value" id="rcr-total">—</div></div>
-                  <div class="result-item"><div class="result-label">Custo/Porção</div><div class="result-value" id="rcr-portion">—</div></div>
-                  <div class="result-item"><div class="result-label">Preço/Porção</div><div class="result-value highlight" id="rcr-price">—</div></div>
-                  <div class="result-item"><div class="result-label">Markup</div><div class="result-value" id="rcr-markup">—</div></div>
-                  <div class="result-item"><div class="result-label">Lucro Bruto/Porção</div><div class="result-value" id="rcr-gross">—</div></div>
-                  <div class="result-item"><div class="result-label">Mg. Bruta</div><div class="result-value" id="rcr-gross-pct">—</div></div>
-                  <div class="result-item"><div class="result-label">Lucro Líquido/Porção</div><div class="result-value success" id="rcr-net">—</div></div>
-                  <div class="result-item"><div class="result-label">Mg. Líquida</div><div class="result-value" id="rcr-net-pct">—</div></div>
-                  <div class="result-item"><div class="result-label">Receita Total Lote</div><div class="result-value" id="rcr-total-rev">—</div></div>
-                  <div class="result-item"><div class="result-label">Preço Mínimo</div><div class="result-value" id="rcr-min">—</div></div>
+              <!-- Deduções e Lucro -->
+              <div class="modal-section-card">
+                <div class="modal-section-title">
+                  <i class="fa-solid fa-coins"></i> Deduções & Lucro Desejado
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label>Impostos (%) <small style="color:var(--text-muted)">— ${taxRate.toFixed(1)}%</small></label>
+                    <div class="input-icon-wrap">
+                      <span class="icon">%</span>
+                      <input type="number" class="form-control" id="rc-tax" min="0" max="100" step="0.1" value="${item?.taxRate ?? taxRate}">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Despesas Fixas Gerais (%)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon">%</span>
+                      <input type="number" class="form-control" id="rc-fixed" min="0" max="100" step="0.1" value="${item?.fixedExpensesRate ?? _settings.fixedExpensesRate ?? 10}">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Taxa de Cartão / Variáveis (%)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon">%</span>
+                      <input type="number" class="form-control" id="rc-var" min="0" max="100" step="0.1" value="${item?.variableExpensesRate ?? _settings.variableExpensesRate ?? 3.5}">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Margem de Lucro Desejada (%)</label>
+                    <div class="input-icon-wrap">
+                      <span class="icon">%</span>
+                      <input type="number" class="form-control" id="rc-margin" min="0" max="99" step="0.5" value="${item?.desiredMargin||30}">
+                    </div>
+                  </div>
                 </div>
               </div>
+
+              <!-- Raio-X da Receita -->
+              <div class="price-breakdown-card">
+                <div class="price-hero-header">
+                  <div>
+                    <div class="price-hero-tag">Preço Sugerido por Porção</div>
+                    <div class="price-hero-value" id="rcr-price">R$ 0,00</div>
+                    <div style="font-size:0.85rem;color:var(--text-muted)" id="rcr-portion-label">Custo: R$ 0,00 / porção</div>
+                  </div>
+                  <div style="text-align:right">
+                    <div class="price-hero-tag">Lucro Líquido no Lote Todo</div>
+                    <div style="font-size:1.4rem;font-weight:800;color:var(--success)" id="rcr-net-batch">R$ 0,00</div>
+                    <span class="badge badge-green" id="rcr-net-pct">0,0% margem</span>
+                  </div>
+                </div>
+
+                <div class="didactic-message" id="rc-didactic-text">
+                  Preencha os ingredientes e custos para ver a precificação da porção.
+                </div>
+
+                <div class="divider" style="margin:14px 0"></div>
+
+                <div class="d-flex justify-between" style="font-size:0.8rem;color:var(--text-secondary);flex-wrap:wrap;gap:8px">
+                  <span>Custo Total do Lote: <strong style="color:var(--text-primary)" id="rcr-total">R$ 0,00</strong></span>
+                  <span>Receita Total do Lote: <strong style="color:var(--accent-light)" id="rcr-total-rev">R$ 0,00</strong></span>
+                  <span>Markup: <strong style="color:var(--text-primary)" id="rcr-markup">0.00x</strong></span>
+                  <span>Preço Mínimo / Porção: <strong style="color:var(--warning)" id="rcr-min">R$ 0,00</strong></span>
+                </div>
+              </div>
+
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-ghost" id="rec-cancel">Cancelar</button>
-            <button class="btn btn-ghost btn-sm" id="rec-pdf-item" style="margin-right:auto"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="btn btn-primary" id="rec-save"><i class="fa-solid fa-check"></i> Salvar</button>
+            <button class="btn btn-ghost btn-sm" id="rec-pdf-item" style="margin-right:auto"><i class="fa-solid fa-file-pdf"></i> PDF da Receita</button>
+            <button class="btn btn-primary" id="rec-save"><i class="fa-solid fa-check"></i> Salvar Receita</button>
           </div>
         </div>
       </div>`;
 
     document.body.insertAdjacentHTML('beforeend', html);
-    setTimeout(() => document.getElementById('rec-modal').classList.add('show'), 10);
+    setTimeout(() => document.getElementById('rec-modal')?.classList.add('show'), 10);
 
     // Tabs
     document.querySelectorAll('#rec-modal .tab-btn').forEach(btn => {
@@ -304,21 +373,22 @@ window.PC.Recipes = (function () {
 
     const close = () => {
       const m = document.getElementById('rec-modal');
-      m.classList.remove('show');
-      setTimeout(() => m.remove(), 200);
+      if (m) {
+        m.classList.remove('show');
+        setTimeout(() => m.remove(), 200);
+      }
     };
 
     document.getElementById('rec-modal-close')?.addEventListener('click', close);
     document.getElementById('rec-cancel')?.addEventListener('click', close);
-    document.getElementById('rec-modal')?.addEventListener('click', e => { if (e.target.id === 'rec-modal') close(); });
+
     document.getElementById('rec-add-ingredient')?.addEventListener('click', () => addIngredientRow());
     document.getElementById('rec-save')?.addEventListener('click', save);
 
     // Calc events
-    ['rc-yield','rc-waste','rc-packaging','rc-labor','rc-tax','rc-fixed','rc-var','rc-margin'].forEach(id =>
-      document.getElementById(id)?.addEventListener('input', calcLive));
+    const calcInputs = ['rc-yield','rc-waste','rc-gas','rc-energy','rc-packaging','rc-labor','rc-delivery','rc-tax','rc-fixed','rc-var','rc-margin'];
+    calcInputs.forEach(id => document.getElementById(id)?.addEventListener('input', calcLive));
 
-    // Render existing ingredients
     renderIngredients();
     calcLive();
 
@@ -372,7 +442,6 @@ window.PC.Recipes = (function () {
 
     list.appendChild(row);
 
-    // Bind events
     row.querySelector('.ing-name')?.addEventListener('input', e => { _ingredients[idx].name     = e.target.value; });
     row.querySelector('.ing-qty')?.addEventListener('input',  e => { _ingredients[idx].quantity = e.target.value; calcLive(); });
     row.querySelector('.ing-unit')?.addEventListener('change',e => { _ingredients[idx].unit     = e.target.value; });
@@ -380,7 +449,6 @@ window.PC.Recipes = (function () {
     row.querySelector('.item-row-remove')?.addEventListener('click', () => {
       _ingredients.splice(idx, 1);
       row.remove();
-      // Re-index
       document.querySelectorAll('#ingredient-list .item-row').forEach((r2, i) => r2.dataset.idx = i);
       calcLive();
     });
@@ -389,20 +457,39 @@ window.PC.Recipes = (function () {
   function getLiveResult() {
     const yieldAmt   = parseFloat(document.getElementById('rc-yield')?.value)     || 1;
     const wastePct   = parseFloat(document.getElementById('rc-waste')?.value)     || 0;
+    const gasCost    = parseFloat(document.getElementById('rc-gas')?.value)       || 0;
+    const energyCost = parseFloat(document.getElementById('rc-energy')?.value)    || 0;
     const packaging  = parseFloat(document.getElementById('rc-packaging')?.value) || 0;
     const labor      = parseFloat(document.getElementById('rc-labor')?.value)     || 0;
+    const delivery   = parseFloat(document.getElementById('rc-delivery')?.value)  || 0;
     const taxRate    = parseFloat(document.getElementById('rc-tax')?.value)       || Calc().getTaxRate(_settings);
     const fixed      = parseFloat(document.getElementById('rc-fixed')?.value)     || 0;
     const variable   = parseFloat(document.getElementById('rc-var')?.value)       || 0;
     const margin     = parseFloat(document.getElementById('rc-margin')?.value)    || 0;
 
-    const fakeRecipe = { ingredients: _ingredients, yield: yieldAmt, wastePct, packagingCost: packaging, laborCost: labor, taxRate, fixedExpensesRate: fixed, variableExpensesRate: variable, desiredMargin: margin };
-    return Calc().calcRecipe(fakeRecipe, { ..._settings, taxes: { ..._settings.taxes }, taxRegime: _settings.taxRegime });
+    const fakeRecipe = {
+      ingredients: _ingredients,
+      yield: yieldAmt,
+      wastePct,
+      packagingCost: packaging,
+      laborCost: labor,
+      gasCost,
+      energyCost,
+      deliveryCost: delivery,
+      taxRate,
+      fixedExpensesRate: fixed,
+      variableExpensesRate: variable,
+      desiredMargin: margin
+    };
+
+    return Calc().calcRecipe(fakeRecipe, _settings);
   }
 
   function calcLive() {
     const r = getLiveResult();
     const F = Fmt();
+    const yieldAmt = parseFloat(document.getElementById('rc-yield')?.value) || 1;
+    const yieldUnit = document.getElementById('rc-yield-unit')?.value || 'porções';
 
     // Ingredient tab
     const ingrTot = document.getElementById('rc-ingr-total');
@@ -412,23 +499,28 @@ window.PC.Recipes = (function () {
     if (afterW)  afterW.textContent  = F.currency(r.wasteAdjustedCost);
     if (perP)    perP.textContent    = F.currency(r.costPerPortion);
 
-    // Costs tab
+    // Hero box
     const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setT('rcr-total',     F.currency(r.totalRecipeCost));
-    setT('rcr-portion',   F.currency(r.costPerPortion));
-    setT('rcr-price',     F.currency(r.suggestedPrice));
-    setT('rcr-markup',    (r.markup||0).toFixed(2) + 'x');
-    setT('rcr-gross',     F.currency(r.grossProfit));
-    setT('rcr-gross-pct', F.percent(r.grossMargin));
-    setT('rcr-net',       F.currency(r.netProfit));
-    setT('rcr-net-pct',   F.percent(r.netMargin));
-    setT('rcr-total-rev', F.currency(r.suggestedPriceTotal));
-    setT('rcr-min',       F.currency(r.minPrice));
+    setT('rcr-price',         F.currency(r.suggestedPrice));
+    setT('rcr-portion-label', `Custo por ${yieldUnit}: ${F.currency(r.costPerPortion)}`);
+    setT('rcr-total',         F.currency(r.totalRecipeCost));
+    setT('rcr-total-rev',     F.currency(r.suggestedPriceTotal));
+    setT('rcr-markup',        (r.markup||0).toFixed(2) + 'x');
+    setT('rcr-min',           F.currency(r.minPrice));
 
-    const netEl = document.getElementById('rcr-net');
-    if (netEl) netEl.className = 'result-value ' + (r.netProfit >= 0 ? 'success' : 'danger');
-    const pctEl = document.getElementById('rcr-net-pct');
-    if (pctEl) pctEl.className = 'result-value ' + F.marginClass(r.netMargin);
+    const totalBatchNet = (r.netProfit || 0) * yieldAmt;
+    setT('rcr-net-batch',     F.currency(totalBatchNet));
+    setT('rcr-net-pct',       F.percent(r.netMargin) + ' margem');
+
+    const didEl = document.getElementById('rc-didactic-text');
+    if (didEl) {
+      didEl.innerHTML = `
+        💡 <strong>Resumo da Receita:</strong> Produz <strong>${yieldAmt} ${yieldUnit}</strong>.
+        Custo total do lote: <strong>${Fmt().currency(r.totalRecipeCost)}</strong> (incluindo ingredientes, gás, luz e embalagem).
+        Vendendo cada ${yieldUnit} a <strong>${Fmt().currency(r.suggestedPrice)}</strong>, você fatura <strong>${Fmt().currency(r.suggestedPriceTotal)}</strong> 
+        e coloca <strong style="color:var(--success)">${Fmt().currency(totalBatchNet)} de LUCRO LIMPO</strong> no bolso!
+      `;
+    }
   }
 
   function save() {
@@ -437,12 +529,15 @@ window.PC.Recipes = (function () {
     const yieldAmt   = parseFloat(document.getElementById('rc-yield')?.value)     || 1;
     const yieldUnit  = document.getElementById('rc-yield-unit')?.value;
     const wastePct   = parseFloat(document.getElementById('rc-waste')?.value)     || 0;
+    const gasCost    = parseFloat(document.getElementById('rc-gas')?.value)       || 0;
+    const energyCost = parseFloat(document.getElementById('rc-energy')?.value)    || 0;
     const packaging  = parseFloat(document.getElementById('rc-packaging')?.value) || 0;
     const labor      = parseFloat(document.getElementById('rc-labor')?.value)     || 0;
+    const delivery   = parseFloat(document.getElementById('rc-delivery')?.value)  || 0;
     const taxRate    = parseFloat(document.getElementById('rc-tax')?.value);
     const fixed      = parseFloat(document.getElementById('rc-fixed')?.value);
     const variable   = parseFloat(document.getElementById('rc-var')?.value);
-    const margin     = parseFloat(document.getElementById('rc-margin')?.value) || 0;
+    const margin     = parseFloat(document.getElementById('rc-margin')?.value)    || 0;
 
     if (!name) { UI().toast('Informe o nome da receita.', 'error'); return; }
     if (!_ingredients.length) { UI().toast('Adicione ao menos um ingrediente.', 'error'); return; }
@@ -462,8 +557,11 @@ window.PC.Recipes = (function () {
       id:                  _editingId || S().generateId(),
       name, category: cat, yield: yieldAmt, yieldUnit, wastePct,
       ingredients:         _ingredients.filter(i => i.name || i.quantity),
+      gasCost,
+      energyCost,
       packagingCost:       packaging,
       laborCost:           labor,
+      deliveryCost:        delivery,
       taxRate:             isNaN(taxRate) ? Calc().getTaxRate(_settings) : taxRate,
       fixedExpensesRate:   isNaN(fixed)   ? (_settings.fixedExpensesRate||10) : fixed,
       variableExpensesRate:isNaN(variable)? (_settings.variableExpensesRate||5) : variable,
@@ -473,8 +571,10 @@ window.PC.Recipes = (function () {
     S().save(_userId, 'recipes', item);
     load();
     const modal = document.getElementById('rec-modal');
-    modal.classList.remove('show');
-    setTimeout(() => modal.remove(), 200);
+    if (modal) {
+      modal.classList.remove('show');
+      setTimeout(() => modal.remove(), 200);
+    }
     renderTable(document.getElementById('rec-search')?.value || '', document.getElementById('rec-cat-filter')?.value || '');
     UI().toast(_editingId ? 'Receita atualizada!' : 'Receita cadastrada!', 'success');
     _editingId = null;

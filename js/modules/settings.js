@@ -1,5 +1,5 @@
 /* =====================================================
-   PREÇO CERTO — Settings Module
+   PREÇO CERTO — Settings Module (with Smart Expenses Sync)
    ===================================================== */
 window.PC = window.PC || {};
 
@@ -13,19 +13,36 @@ window.PC.Settings = (function () {
   let _userId   = null;
   let _settings = {};
 
-  function init(userId, settings) { _userId = userId; _settings = settings; }
-  function refresh(settings) { _settings = settings; }
+  const QUICK_EXPENSES = [
+    { name: 'Conta de Luz',        icon: 'fa-bolt' },
+    { name: 'Água e Esgoto',       icon: 'fa-droplet' },
+    { name: 'Internet / Telefone', icon: 'fa-wifi' },
+    { name: 'Gás de Cozinha',      icon: 'fa-fire-burner' },
+    { name: 'IPVA / Veículo',      icon: 'fa-car' },
+    { name: 'Aluguel do Espaço',   icon: 'fa-building' },
+    { name: 'Funcionário / Ajudante', icon: 'fa-user-group' },
+    { name: 'Alimentação Fixa',    icon: 'fa-utensils' },
+    { name: 'MEI (DAS) / Contador', icon: 'fa-file-invoice-dollar' }
+  ];
+
+  function init(userId, settings) { _userId = userId; _settings = settings || {}; }
+  function refresh(settings) { _settings = settings || {}; }
 
   /* ─── Render ─── */
   function render(container) {
     _settings = S().getSettings(_userId);
+
+    const expRateio = window.PC.Expenses?.getRateio ? window.PC.Expenses.getRateio() : {
+      total: Calc().calcTotalFixedExpenses(_settings.fixedExpenses || []),
+      rate: (_settings.fixedExpensesRate || 10)
+    };
 
     container.innerHTML = `
       <div class="animate-fade">
         <div class="page-header">
           <div>
             <h2><i class="fa-solid fa-gear" style="color:var(--accent-light)"></i> Configurações</h2>
-            <p>Personalize o sistema de acordo com o seu negócio</p>
+            <p>Personalize as alíquotas, taxas e parâmetros de precificação do seu negócio</p>
           </div>
         </div>
 
@@ -34,8 +51,8 @@ window.PC.Settings = (function () {
           <h3><i class="fa-solid fa-building"></i> Dados da Empresa</h3>
           <div class="form-grid">
             <div class="form-group">
-              <label>Nome da Empresa</label>
-              <input type="text" class="form-control" id="cfg-biz-name" placeholder="Nome do seu negócio" value="${_settings.businessName||''}">
+              <label>Nome da Empresa / Negócio</label>
+              <input type="text" class="form-control" id="cfg-biz-name" placeholder="Ex: Minha Loja, Oficina Express..." value="${_settings.businessName||''}">
             </div>
             <div class="form-group">
               <label>Nome do Responsável</label>
@@ -53,41 +70,75 @@ window.PC.Settings = (function () {
           <div id="regime-details">${renderRegimeDetails()}</div>
         </div>
 
-        <!-- Despesas Padrão -->
+        <!-- Despesas & Contas Fixas -->
         <div class="settings-section">
-          <h3><i class="fa-solid fa-sliders"></i> Despesas Padrão (para novos itens)</h3>
+          <div class="d-flex justify-between align-center mb-16">
+            <h3><i class="fa-solid fa-sliders"></i> Despesas Fixas & Taxas Padrão</h3>
+            <button class="btn btn-secondary btn-sm" onclick="PC.App.navigate('expenses')">
+              <i class="fa-solid fa-receipt"></i> Abrir Minhas Contas
+            </button>
+          </div>
+
+          <div class="didactic-card mb-16">
+            <div class="d-flex justify-between align-center" style="flex-wrap:wrap;gap:10px">
+              <div>
+                <strong>Total de contas cadastradas: ${Fmt().currency(expRateio.total)}/mês</strong>
+                <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px">
+                  ${_settings.monthlyRevenue > 0 ? `Com faturamento de ${Fmt().currency(_settings.monthlyRevenue)}, suas despesas fixas representam <strong>${expRateio.rate.toFixed(1)}%</strong> de cada venda.` : 'Informe seu faturamento estimado abaixo para calcular a porcentagem exata.'}
+                </p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="cfg-apply-calc-rate">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Usar ${expRateio.rate.toFixed(1)}% como padrão
+              </button>
+            </div>
+          </div>
+
           <div class="form-grid">
             <div class="form-group">
-              <label>Despesas Fixas Rateadas (%)</label>
+              <label>Despesas Fixas Rateadas Padrão (%)</label>
               <div class="input-icon-wrap">
                 <span class="icon">%</span>
                 <input type="number" class="form-control" id="cfg-fixed-rate" placeholder="10" min="0" max="100" step="0.1" value="${_settings.fixedExpensesRate||10}">
               </div>
-              <small style="color:var(--text-muted);font-size:0.75rem">Rateio de aluguel, energia, salários fixos, etc.</small>
+              <small style="color:var(--text-muted);font-size:0.75rem">Rateio de aluguel, luz, gás, salários fixos, IPVA, etc.</small>
             </div>
             <div class="form-group">
-              <label>Despesas Variáveis (%)</label>
+              <label>Despesas Variáveis Padrão (%)</label>
               <div class="input-icon-wrap">
                 <span class="icon">%</span>
-                <input type="number" class="form-control" id="cfg-variable-rate" placeholder="5" min="0" max="100" step="0.1" value="${_settings.variableExpensesRate||5}">
+                <input type="number" class="form-control" id="cfg-variable-rate" placeholder="3.5" min="0" max="100" step="0.1" value="${_settings.variableExpensesRate||3.5}">
               </div>
-              <small style="color:var(--text-muted);font-size:0.75rem">Taxas de cartão, frete, comissões, etc.</small>
+              <small style="color:var(--text-muted);font-size:0.75rem">Taxas de cartão, maquininha, frete, comissões...</small>
             </div>
-            <div class="form-group">
+            <div class="form-group col-span-2">
               <label>Faturamento Mensal Estimado (R$)</label>
               <div class="input-icon-wrap">
                 <span class="icon">R$</span>
                 <input type="number" class="form-control" id="cfg-monthly-rev" placeholder="0,00" min="0" step="100" value="${_settings.monthlyRevenue||''}">
               </div>
-              <small style="color:var(--text-muted);font-size:0.75rem">Usado como referência para cálculo de rateio</small>
+              <small style="color:var(--text-muted);font-size:0.75rem">Usado para converter suas contas em R$ na taxa de rateio % ideal</small>
+            </div>
+          </div>
+
+          <!-- Adicionar contas rápidas -->
+          <div class="mt-16">
+            <label style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;display:block;margin-bottom:8px">
+              Adicionar Contas Comuns em 1 Clique
+            </label>
+            <div class="expense-chips">
+              ${QUICK_EXPENSES.map(q => `
+                <button type="button" class="expense-chip cfg-quick-chip" data-name="${q.name}">
+                  <i class="fa-solid ${q.icon}"></i> ${q.name}
+                </button>
+              `).join('')}
             </div>
           </div>
 
           <!-- Despesas Fixas Detalhadas -->
-          <div class="mt-20">
+          <div class="mt-16">
             <div class="d-flex justify-between mb-12">
-              <label style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em">Despesas Fixas Mensais (Detalhadas)</label>
-              <button class="btn btn-ghost btn-sm" id="cfg-add-expense"><i class="fa-solid fa-plus"></i> Adicionar</button>
+              <label style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em">Despesas Fixas Mensais em R$ (Detalhadas)</label>
+              <button class="btn btn-ghost btn-sm" id="cfg-add-expense"><i class="fa-solid fa-plus"></i> Adicionar Despesa</button>
             </div>
             <div id="fixed-expenses-list" class="item-list"></div>
             <div id="fixed-expenses-total" style="text-align:right;margin-top:8px;font-size:0.875rem;color:var(--text-secondary)"></div>
@@ -140,7 +191,6 @@ window.PC.Settings = (function () {
   function renderRegimeDetails() {
     const r    = _settings.taxRegime || 'simples';
     const tx   = _settings.taxes || {};
-    const F    = Fmt();
 
     if (r === 'simples') return `
       <div class="form-grid mt-12">
@@ -172,7 +222,7 @@ window.PC.Settings = (function () {
     if (r === 'mei') return `
       <div class="alert alert-info mt-12" style="margin-bottom:0">
         <i class="fa-solid fa-info-circle"></i>
-        <div>MEI paga DAS mensal fixo (não % sobre faturamento). O campo de imposto será zerado nos cálculos de precificação, mas você pode adicionar um valor personalizado nos custos.</div>
+        <div>MEI paga DAS mensal fixo (não % sobre faturamento). O imposto fica 0% nas vendas, e você pode cadastrar a guia do DAS nas despesas fixas.</div>
       </div>`;
 
     if (r === 'custom') return `
@@ -225,25 +275,32 @@ window.PC.Settings = (function () {
     row.dataset.idx = idx;
     row.innerHTML = `
       <div>
-        <label>Despesa</label>
-        <input type="text" class="form-control exp-name" placeholder="Ex: Aluguel" value="${exp?.name||''}">
+        <label>Despesa / Conta</label>
+        <input type="text" class="form-control exp-name" placeholder="Ex: Conta de Luz, IPVA..." value="${exp?.name||''}">
       </div>
       <div>
-        <label>Valor (R$)</label>
+        <label>Valor Mensal (R$)</label>
         <input type="number" class="form-control exp-value" placeholder="0,00" min="0" step="0.01" value="${exp?.value||''}">
       </div>
       <button class="btn btn-danger btn-sm" style="align-self:flex-end" title="Remover"><i class="fa-solid fa-xmark"></i></button>`;
 
     list.appendChild(row);
-    row.querySelector('.exp-name')?.addEventListener('input',  e => { _settings.fixedExpenses[idx].name  = e.target.value; });
-    row.querySelector('.exp-value')?.addEventListener('input', e => { _settings.fixedExpenses[idx].value = parseFloat(e.target.value)||0; updateExpensesTotal(); });
-    row.querySelector('button')?.addEventListener('click', () => { _settings.fixedExpenses.splice(idx, 1); row.remove(); updateExpensesTotal(); });
+    row.querySelector('.exp-name')?.addEventListener('input',  e => { if (_settings.fixedExpenses[idx]) _settings.fixedExpenses[idx].name  = e.target.value; });
+    row.querySelector('.exp-value')?.addEventListener('input', e => { 
+      if (_settings.fixedExpenses[idx]) _settings.fixedExpenses[idx].value = parseFloat(e.target.value)||0; 
+      updateExpensesTotal(); 
+    });
+    row.querySelector('button')?.addEventListener('click', () => { 
+      _settings.fixedExpenses.splice(idx, 1); 
+      row.remove(); 
+      updateExpensesTotal(); 
+    });
   }
 
   function updateExpensesTotal() {
     const total = (_settings.fixedExpenses || []).reduce((s, e) => s + (parseFloat(e.value)||0), 0);
     const el    = document.getElementById('fixed-expenses-total');
-    if (el) el.innerHTML = `Total despesas fixas: <strong style="color:var(--text-primary)">${Fmt().currency(total)}/mês</strong>`;
+    if (el) el.innerHTML = `Total de contas fixas: <strong style="color:var(--accent-light)">${Fmt().currency(total)}/mês</strong>`;
   }
 
   function bindEvents() {
@@ -257,6 +314,24 @@ window.PC.Settings = (function () {
       });
     });
 
+    // Quick chips
+    document.querySelectorAll('.cfg-quick-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        addExpenseRow({ name: btn.dataset.name, value: '' });
+      });
+    });
+
+    // Add expense button
+    document.getElementById('cfg-add-expense')?.addEventListener('click', () => addExpenseRow());
+
+    // Apply calculated rate button
+    document.getElementById('cfg-apply-calc-rate')?.addEventListener('click', () => {
+      const expRateio = window.PC.Expenses?.getRateio ? window.PC.Expenses.getRateio() : { rate: 10 };
+      const inp = document.getElementById('cfg-fixed-rate');
+      if (inp) inp.value = expRateio.rate.toFixed(1);
+      UI().toast(`Taxa de ${expRateio.rate.toFixed(1)}% preenchida no campo de despesas fixas!`, 'success');
+    });
+
     // Cat tabs
     document.querySelectorAll('#cat-tabs .tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -266,26 +341,17 @@ window.PC.Settings = (function () {
         bindCatAdd(btn.dataset.cat);
       });
     });
+
     bindCatAdd('products');
 
-    // Add expense
-    document.getElementById('cfg-add-expense')?.addEventListener('click', () => {
-      if (!_settings.fixedExpenses) _settings.fixedExpenses = [];
-      const idx = _settings.fixedExpenses.length;
-      _settings.fixedExpenses.push({ name: '', value: 0 });
-      addExpenseRow({ name:'', value:0 }, idx);
-    });
-
-    // Save
     document.getElementById('cfg-save')?.addEventListener('click', save);
 
-    // Clear data
     document.getElementById('cfg-clear-data')?.addEventListener('click', () => {
-      if (!confirm('⚠️ ATENÇÃO: Isso excluirá TODOS os seus dados (produtos, serviços, receitas, fichas). Deseja continuar?')) return;
-      if (!confirm('Tem certeza? Esta ação NÃO pode ser desfeita.')) return;
-      ['products','services','recipes','fichas'].forEach(c => S().clearCollection(_userId, c));
-      UI().toast('Todos os dados foram removidos.', 'warning');
-      PC.Dashboard.updateBadges?.();
+      if (!confirm('ATENÇÃO: Deseja realmente apagar TODOS os seus produtos, serviços, receitas e configurações?')) return;
+      if (!confirm('Esta ação NÃO pode ser desfeita. Confirmar exclusão geral?')) return;
+      ['products','services','recipes','fichas','settings'].forEach(c => S().clearCollection(_userId, c));
+      UI().toast('Todos os dados foram apagados.', 'info');
+      setTimeout(() => location.reload(), 1000);
     });
   }
 
@@ -293,10 +359,8 @@ window.PC.Settings = (function () {
     document.getElementById(`cat-add-${type}`)?.addEventListener('click', () => {
       const list = document.getElementById(`cat-items-${type}`);
       if (!list) return;
-      const idx = list.children.length;
       const row = document.createElement('div');
       row.className = 'item-row expense-row';
-      row.dataset.idx = idx;
       row.innerHTML = `
         <div><input type="text" class="form-control cat-name" placeholder="Nova categoria" value=""></div>
         <div></div>
@@ -317,7 +381,6 @@ window.PC.Settings = (function () {
     settings.taxRegime = document.querySelector('.regime-card.selected')?.dataset.regime || 'simples';
     settings.taxes     = { ...(_settings.taxes || {}) };
 
-    // Tax details
     if (settings.taxRegime === 'simples') {
       settings.taxes.simples = { rate: parseFloat(document.getElementById('cfg-simples-rate')?.value) || 6 };
     } else if (settings.taxRegime === 'presumido') {
@@ -340,7 +403,7 @@ window.PC.Settings = (function () {
 
     // Despesas
     settings.fixedExpensesRate    = parseFloat(document.getElementById('cfg-fixed-rate')?.value) || 10;
-    settings.variableExpensesRate = parseFloat(document.getElementById('cfg-variable-rate')?.value) || 5;
+    settings.variableExpensesRate = parseFloat(document.getElementById('cfg-variable-rate')?.value) || 3.5;
     settings.monthlyRevenue       = parseFloat(document.getElementById('cfg-monthly-rev')?.value) || 0;
 
     // Fixed expenses list (from DOM)
@@ -351,7 +414,6 @@ window.PC.Settings = (function () {
     })).filter(e => e.name);
 
     // Categories
-    const catType = document.querySelector('#cat-tabs .tab-btn.active')?.dataset.cat || 'products';
     settings.categories = { ...(_settings.categories || {}) };
     ['products','services','recipes','fichas'].forEach(type => {
       const catItems = document.querySelectorAll(`#cat-items-${type} .cat-name`);
@@ -363,12 +425,11 @@ window.PC.Settings = (function () {
     S().saveSettings(_userId, settings);
     _settings = settings;
 
-    // Propagate to all modules
     if (window.PC.App) {
       PC.App.reloadSettings();
     }
 
-    UI().toast('Configurações salvas!', 'success');
+    UI().toast('Configurações salvas com sucesso!', 'success');
   }
 
   function getSettings() { return _settings; }
