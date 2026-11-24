@@ -145,6 +145,32 @@ window.PC.Settings = (function () {
           </div>
         </div>
 
+        <!-- Hora Técnica & Veículo (Eletricista / Autônomo) -->
+        <div class="settings-section">
+          <div class="d-flex justify-between align-center mb-16" style="flex-wrap:wrap;gap:8px">
+            <h3><i class="fa-solid fa-calculator" style="color:var(--accent-light)"></i> Hora Técnica & Veículo</h3>
+            <button class="btn btn-ghost btn-sm" onclick="PC.Services.openHourlyCalculator()" style="color:var(--accent-light);border:1px solid var(--border-accent)">
+              <i class="fa-solid fa-calculator"></i> Configurar Minha Hora Técnica
+            </button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Sua Hora Técnica Atual</label>
+              <div style="font-size:1.3rem;font-weight:800;color:var(--accent-light)">
+                ${_settings.hourlyRate ? Fmt().currency(_settings.hourlyRate) + '/hora' : 'R$ 60,00/hora (Padrão)'}
+              </div>
+              <small style="color:var(--text-muted);font-size:0.75rem">Baseada em renda pessoal, custos fixos e horas faturáveis</small>
+            </div>
+            <div class="form-group">
+              <label>Custo por Km do Veículo (R$/km)</label>
+              <div style="font-size:1.1rem;font-weight:700;color:var(--text-primary)">
+                ${Fmt().currency(_settings.hourlyRateConfig?.bikeCostKm || 0.50)}/km
+              </div>
+              <small style="color:var(--text-muted);font-size:0.75rem">Combustível e desgaste para atendimentos e visitas</small>
+            </div>
+          </div>
+        </div>
+
         <!-- Categorias -->
         <div class="settings-section">
           <h3><i class="fa-solid fa-tags"></i> Categorias</h3>

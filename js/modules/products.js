@@ -16,6 +16,7 @@ window.PC.Products = (function () {
   let _items     = [];
   let _editingId = null;
   let _activeMode= 'nominal'; // 'nominal' | 'percent'
+  let _currentProdBreakdownHtml = '';
 
   function init(userId, settings) {
     _userId   = userId;
@@ -492,9 +493,12 @@ window.PC.Products = (function () {
                 </div>
               </div>
 
-              <!-- Mensagem explicativa didática -->
-              <div class="didactic-message" id="res-didactic-text">
-                Preencha os valores acima para ver exatamente como cada centavo do seu produto é distribuído.
+              <!-- Resumo e Pop-up didático -->
+              <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <span style="font-size:0.8rem;color:var(--text-muted)" id="res-didactic-brief">Preencha os custos acima para ver a composição.</span>
+                <button type="button" class="help-chip" id="res-didactic-btn" onclick="PC.Products.showBreakdownHelp()" style="display:none">
+                  <i class="fa-solid fa-lightbulb"></i> Explicação detalhada deste preço
+                </button>
               </div>
 
               <div class="divider" style="margin:14px 0"></div>
@@ -706,7 +710,11 @@ window.PC.Products = (function () {
       document.getElementById('res-price').textContent    = 'R$ 0,00';
       document.getElementById('res-net-val').textContent  = 'R$ 0,00';
       document.getElementById('res-net-pct').textContent  = '0,0%';
-      document.getElementById('res-didactic-text').innerHTML = 'Preencha os custos acima para calcular o preço sugerido.';
+      const briefEl = document.getElementById('res-didactic-brief');
+      if (briefEl) briefEl.textContent = 'Preencha os custos acima para calcular o preço sugerido.';
+      const btn = document.getElementById('res-didactic-btn');
+      if (btn) btn.style.display = 'none';
+      _currentProdBreakdownHtml = '';
       return;
     }
 
@@ -740,14 +748,24 @@ window.PC.Products = (function () {
 
     // Didactic Portuguese Explanation
     const didText = `
-      💡 <strong>Resumo Simples da sua Precificação:</strong><br>
-      A cada <strong>${Fmt().currency(price)}</strong> que você receber nesta venda:<br>
-      • <strong>${Fmt().currency(r.cost)}</strong> cobrem seus custos diretos (insumo, deslocamento, mão de obra);<br>
-      • <strong>${Fmt().currency(r.fixedExpenses)}</strong> pagam a parte das suas contas fixas (luz, gás, aluguel, IPVA);<br>
-      • <strong>${Fmt().currency(taxesAndFees)}</strong> pagam impostos e a taxa da maquininha de cartão;<br>
-      • <strong style="color:var(--success)">${Fmt().currency(r.netProfit)} é o seu LUCRO REAL LIMPO no seu bolso!</strong> (${Fmt().percent(r.netMargin)})
+      <div style="line-height:1.75">
+        <p style="margin-bottom:12px;font-size:0.95rem">A cada <strong>${Fmt().currency(price)}</strong> que você receber nesta venda:</p>
+        <ul style="padding-left:18px;margin-bottom:14px">
+          <li><strong>${Fmt().currency(r.cost)}</strong> cobrem seus custos diretos (insumo, deslocamento, embalagem).</li>
+          <li><strong>${Fmt().currency(r.fixedExpenses)}</strong> pagam a parte das suas contas fixas (luz, aluguel, internet).</li>
+          <li><strong>${Fmt().currency(taxesAndFees)}</strong> pagam impostos e a taxa da maquininha de cartão.</li>
+          <li><strong style="color:var(--success)">${Fmt().currency(r.netProfit)} é o seu LUCRO REAL LIMPO no seu bolso! (${Fmt().percent(r.netMargin)})</strong></li>
+        </ul>
+        <div style="background:var(--bg-tertiary);padding:10px 14px;border-radius:var(--r-md);font-size:0.82rem;border:1px solid var(--border)">
+          ⚠️ <strong>Preço mínimo de segurança:</strong> ${Fmt().currency(r.minPrice)} (abaixo disso você tem prejuízo).
+        </div>
+      </div>
     `;
-    document.getElementById('res-didactic-text').innerHTML = didText;
+    _currentProdBreakdownHtml = didText;
+    const briefEl = document.getElementById('res-didactic-brief');
+    if (briefEl) briefEl.innerHTML = `Vendendo por <strong>${Fmt().currency(price)}</strong> você tem <strong>${Fmt().currency(r.netProfit)}</strong> de lucro livre.`;
+    const btn = document.getElementById('res-didactic-btn');
+    if (btn) btn.style.display = 'inline-flex';
   }
 
   function save() {
@@ -853,9 +871,14 @@ window.PC.Products = (function () {
     PC.Dashboard.updateBadges?.();
   }
 
+  function showBreakdownHelp() {
+    if (!_currentProdBreakdownHtml) return;
+    UI().help('💡 Raio-X do Preço do Produto', _currentProdBreakdownHtml);
+  }
+
   function getItems()    { return _items; }
   function getSettings() { return _settings; }
 
-  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings };
+  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings, showBreakdownHelp };
 
 })();

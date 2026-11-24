@@ -23,6 +23,7 @@ window.PC.Quotes = (function () {
   let _quoteType = 'service'; // 'service' (reforma/serviço) | 'items' (lista de produtos)
   let _quoteItems= [];
   let _lastProfitTyped = 'nominal';
+  let _currentQuoteBreakdownHtml = '';
 
   function init(userId, settings) {
     _userId   = userId;
@@ -233,6 +234,7 @@ window.PC.Quotes = (function () {
             <div class="td-actions" style="justify-content:center">
               <button class="btn btn-ghost btn-sm" onclick="PC.Quotes.openWhatsApp('${quote.id}')" title="Enviar Proposta no WhatsApp" style="color:var(--success)"><i class="fa-brands fa-whatsapp"></i></button>
               <button class="btn btn-ghost btn-sm" onclick="PC.Quotes.generatePDF('${quote.id}')" title="Baixar PDF da Proposta"><i class="fa-solid fa-file-pdf"></i></button>
+              <button class="btn btn-ghost btn-sm" onclick="PC.Quotes.sendToFinance('${quote.id}')" title="Lançar Recebimento no Financeiro / Caixa" style="color:var(--warning)"><i class="fa-solid fa-cash-register"></i></button>
               <button class="btn btn-ghost btn-sm" onclick="PC.Quotes.openView('${quote.id}')" title="Visualizar Orçamento"><i class="fa-solid fa-eye"></i></button>
               <button class="btn btn-ghost btn-sm" onclick="PC.Quotes.openEdit('${quote.id}')" title="Editar Orçamento"><i class="fa-solid fa-pen"></i></button>
               <button class="btn btn-danger btn-sm" onclick="PC.Quotes.remove('${quote.id}')" title="Excluir"><i class="fa-solid fa-trash"></i></button>
@@ -637,9 +639,12 @@ window.PC.Quotes = (function () {
                 </div>
               </div>
 
-              <!-- Mensagem explicativa didática -->
-              <div class="didactic-message" id="qres-didactic-text">
-                Preencha os dados da reforma acima para calcular quanto cobrar.
+              <!-- Resumo e Pop-up didático -->
+              <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <span style="font-size:0.8rem;color:var(--text-muted)" id="qres-didactic-brief">Preencha os dados da reforma acima para calcular.</span>
+                <button type="button" class="help-chip" id="qres-didactic-btn" onclick="PC.Quotes.showBreakdownHelp()" style="display:none">
+                  <i class="fa-solid fa-lightbulb"></i> Explicação detalhada deste preço
+                </button>
               </div>
             </div>
 
@@ -1000,15 +1005,25 @@ window.PC.Quotes = (function () {
       document.getElementById('qbar-profit').style.width = `${pProfit.toFixed(1)}%`;
     }
 
-    const didEl = document.getElementById('qres-didactic-text');
-    if (didEl) {
-      didEl.innerHTML = `
-        💡 <strong>Resumo Financeiro da Reforma:</strong><br>
-        Cobrando <strong>${Fmt().currency(price)}</strong> do cliente:<br>
-        • <strong>${Fmt().currency(r.cost)}</strong> cobrem seus custos diretos (materiais, ajudantes, combustível, alimentação);<br>
-        • <strong>${Fmt().currency(r.fixedExpenses || 0)}</strong> cobrem as contas fixas da sua empresa;<br>
-        • <strong>${Fmt().currency(taxesAndFees)}</strong> pagam taxas de cartão e impostos;<br>
-        • <strong style="color:var(--success)">${Fmt().currency(profit)} é o seu LUCRO LIMPO livre no seu bolso!</strong> (${Fmt().percent(margin)})
+    const briefEl = document.getElementById('qres-didactic-brief');
+    const btnEl   = document.getElementById('qres-didactic-btn');
+    if (price <= 0) {
+      if (briefEl) briefEl.textContent = 'Preencha os dados da reforma acima para calcular.';
+      if (btnEl) btnEl.style.display = 'none';
+      _currentQuoteBreakdownHtml = '';
+    } else {
+      if (briefEl) briefEl.innerHTML = `Ao cobrar <strong>${Fmt().currency(price)}</strong>, você tem <strong>${Fmt().currency(profit)}</strong> de lucro limpo.`;
+      if (btnEl) btnEl.style.display = 'inline-flex';
+      _currentQuoteBreakdownHtml = `
+        <div style="line-height:1.75">
+          <p style="margin-bottom:12px;font-size:0.95rem">Ao cobrar <strong>${Fmt().currency(price)}</strong> do cliente nesta reforma:</p>
+          <ul style="padding-left:18px;margin-bottom:14px">
+            <li><strong>${Fmt().currency(r.cost)}</strong> cobrem seus custos diretos (materiais, ajudantes, combustível, alimentação).</li>
+            <li><strong>${Fmt().currency(r.fixedExpenses || 0)}</strong> cobrem as contas fixas da sua empresa.</li>
+            <li><strong>${Fmt().currency(taxesAndFees)}</strong> pagam taxas de cartão e impostos.</li>
+            <li><strong style="color:var(--success)">${Fmt().currency(profit)} é o seu LUCRO LIMPO livre no bolso! (${Fmt().percent(margin)})</strong></li>
+          </ul>
+        </div>
       `;
     }
   }
@@ -1285,6 +1300,7 @@ window.PC.Quotes = (function () {
           </div>
           <div class="modal-footer">
             <button class="btn btn-ghost" onclick="document.getElementById('view-quote-modal').remove()">Fechar</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('view-quote-modal').remove(); PC.Quotes.sendToFinance('${q.id}')" style="color:var(--warning)"><i class="fa-solid fa-cash-register"></i> Lançar no Caixa</button>
             <button class="btn btn-success btn-sm" onclick="PC.Quotes.openWhatsApp('${q.id}')"><i class="fa-brands fa-whatsapp"></i> Enviar WhatsApp</button>
             <button class="btn btn-primary btn-sm" onclick="PC.Quotes.generatePDF('${q.id}')"><i class="fa-solid fa-file-pdf"></i> Baixar PDF</button>
           </div>
@@ -1293,6 +1309,21 @@ window.PC.Quotes = (function () {
     `;
 
     document.body.insertAdjacentHTML('beforeend', modalHtml);
+  }
+
+  function sendToFinance(id) {
+    const q = S().getById(_userId, 'quotes', id);
+    if (!q) return;
+    if (window.PC && window.PC.Finance && window.PC.Finance.addFromQuote) {
+      window.PC.Finance.addFromQuote(q);
+    } else {
+      UI().toast('Módulo Financeiro não disponível.', 'error');
+    }
+  }
+
+  function showBreakdownHelp() {
+    if (!_currentQuoteBreakdownHtml) return;
+    UI().help('💡 Resumo Financeiro da Reforma', _currentQuoteBreakdownHtml);
   }
 
   return {
@@ -1304,7 +1335,9 @@ window.PC.Quotes = (function () {
     pickItem,
     openWhatsApp,
     generatePDF,
-    openView
+    openView,
+    sendToFinance,
+    showBreakdownHelp
   };
 
 })();

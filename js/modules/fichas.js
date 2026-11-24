@@ -5,17 +5,18 @@ window.PC = window.PC || {};
 
 window.PC.Fichas = (function () {
 
-  const S    = () => window.PC.Storage;
+  const S = () => window.PC.Storage;
   const Calc = () => window.PC.Calc;
-  const Fmt  = () => window.PC.Fmt;
-  const UI   = () => window.PC.UI;
-  const Exp  = () => window.PC.Export;
+  const Fmt = () => window.PC.Fmt;
+  const UI = () => window.PC.UI;
+  const Exp = () => window.PC.Export;
 
-  let _userId     = null;
-  let _settings   = {};
-  let _items      = [];
-  let _editingId  = null;
+  let _userId = null;
+  let _settings = {};
+  let _items = [];
+  let _editingId = null;
   let _components = [];
+  let _currentFichaBreakdownHtml = '';
 
   function init(userId, settings) { _userId = userId; _settings = settings || {}; }
   function load() { _items = S().getAll(_userId, 'fichas'); }
@@ -90,11 +91,11 @@ window.PC.Fichas = (function () {
   function renderTable(filter, catFilter) {
     const tbody = document.getElementById('ft-tbody');
     const empty = document.getElementById('ft-empty');
-    const card  = document.querySelector('.card');
+    const card = document.querySelector('.card');
     if (!tbody) return;
 
     let items = _items;
-    if (filter)    items = items.filter(i => i.name.toLowerCase().includes(filter.toLowerCase()));
+    if (filter) items = items.filter(i => i.name.toLowerCase().includes(filter.toLowerCase()));
     if (catFilter) items = items.filter(i => i.category === catFilter);
 
     if (!items.length) {
@@ -107,7 +108,7 @@ window.PC.Fichas = (function () {
     card?.classList.remove('hidden');
 
     tbody.innerHTML = items.map(item => {
-      const r   = Calc().calcFicha(item, _settings);
+      const r = Calc().calcFicha(item, _settings);
       const mCl = Fmt().marginClass(r.netMargin);
       const totalNet = (r.netProfit || 0) * (parseFloat(item.quantity) || 1);
       return `
@@ -118,7 +119,7 @@ window.PC.Fichas = (function () {
           <td>${Fmt().currency(r.unitCost)}</td>
           <td><strong style="color:var(--accent-light);font-size:1.05rem">${Fmt().currency(r.suggestedPrice)}</strong></td>
           <td>${Fmt().currency(r.suggestedPriceTotal)}</td>
-          <td>${(r.markup||0).toFixed(2)}x</td>
+          <td>${(r.markup || 0).toFixed(2)}x</td>
           <td class="${mCl}"><strong>${Fmt().percent(r.netMargin)}</strong></td>
           <td class="${mCl}"><strong>${Fmt().currency(totalNet)}</strong></td>
           <td>
@@ -141,16 +142,16 @@ window.PC.Fichas = (function () {
     document.getElementById('ft-cat-filter')?.addEventListener('change', e => {
       renderTable(document.getElementById('ft-search')?.value, e.target.value);
     });
-    document.getElementById('ft-print')?.addEventListener('click', () => Exp().printTable(_items,'fichas',Calc(),_settings,_settings.businessName));
-    document.getElementById('ft-excel')?.addEventListener('click', () => Exp().toExcel(_items,'fichas',Calc(),_settings,_settings.businessName));
-    document.getElementById('ft-pdf')?.addEventListener('click',   () => Exp().toPDF(_items,'fichas',Calc(),_settings,_settings.businessName));
+    document.getElementById('ft-print')?.addEventListener('click', () => Exp().printTable(_items, 'fichas', Calc(), _settings, _settings.businessName));
+    document.getElementById('ft-excel')?.addEventListener('click', () => Exp().toExcel(_items, 'fichas', Calc(), _settings, _settings.businessName));
+    document.getElementById('ft-pdf')?.addEventListener('click', () => Exp().toPDF(_items, 'fichas', Calc(), _settings, _settings.businessName));
   }
 
   /* ─── Modal ─── */
   function openModal(id) {
     _editingId = id || null;
-    const item    = id ? S().getById(_userId, 'fichas', id) : null;
-    const cats    = _settings.categories?.fichas || [];
+    const item = id ? S().getById(_userId, 'fichas', id) : null;
+    const cats = _settings.categories?.fichas || [];
     const taxRate = Calc().getTaxRate(_settings);
 
     _components = item?.components ? JSON.parse(JSON.stringify(item.components)) : [];
@@ -174,32 +175,32 @@ window.PC.Fichas = (function () {
               <div class="form-grid">
                 <div class="form-group col-span-2">
                   <label>Nome do Produto / Peça *</label>
-                  <input type="text" class="form-control" id="ft-name" placeholder="Ex: Cinto de Couro Artesanal, Luminária Rústica..." value="${item?.name||''}">
+                  <input type="text" class="form-control" id="ft-name" placeholder="Ex: Cinto de Couro Artesanal, Luminária Rústica..." value="${item?.name || ''}">
                 </div>
                 <div class="form-group">
                   <label>Referência / Código</label>
-                  <input type="text" class="form-control" id="ft-ref" placeholder="Ex: FT-001" value="${item?.reference||''}">
+                  <input type="text" class="form-control" id="ft-ref" placeholder="Ex: FT-001" value="${item?.reference || ''}">
                 </div>
                 <div class="form-group">
                   <label>Categoria</label>
                   <select class="form-control" id="ft-cat">
                     <option value="">Selecione…</option>
-                    ${cats.map(c => `<option value="${c}" ${item?.category===c?'selected':''}>${c}</option>`).join('')}
+                    ${cats.map(c => `<option value="${c}" ${item?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group">
                   <label>Quantidade Produzida por Lote</label>
-                  <input type="number" class="form-control" id="ft-qty" placeholder="1" min="1" step="1" value="${item?.quantity||1}">
+                  <input type="number" class="form-control" id="ft-qty" placeholder="1" min="1" step="1" value="${item?.quantity || 1}">
                 </div>
                 <div class="form-group">
                   <label>Unidade</label>
                   <select class="form-control" id="ft-unit">
-                    ${['un','kg','g','L','m','m²','cx','par','jogo'].map(u => `<option value="${u}" ${(item?.unit||'un')===u?'selected':''}>${u}</option>`).join('')}
+                    ${['un', 'kg', 'g', 'L', 'm', 'm²', 'cx', 'par', 'jogo'].map(u => `<option value="${u}" ${(item?.unit || 'un') === u ? 'selected' : ''}>${u}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group col-span-2">
                   <label>Descrição / Observações Técnicas</label>
-                  <input type="text" class="form-control" id="ft-desc" placeholder="Detalhes de acabamento ou fabricação..." value="${item?.description||''}">
+                  <input type="text" class="form-control" id="ft-desc" placeholder="Detalhes de acabamento ou fabricação..." value="${item?.description || ''}">
                 </div>
               </div>
             </div>
@@ -236,7 +237,7 @@ window.PC.Fichas = (function () {
                     <label>Mão de Obra por Unidade (R$)</label>
                     <div class="input-icon-wrap">
                       <span class="icon"><i class="fa-solid fa-user-group"></i></span>
-                      <input type="number" class="form-control" id="ft-labor" placeholder="0,00" min="0" step="0.01" value="${item?.laborPerUnit||''}">
+                      <input type="number" class="form-control" id="ft-labor" placeholder="0,00" min="0" step="0.01" value="${item?.laborPerUnit || ''}">
                     </div>
                     <small style="color:var(--text-muted);font-size:0.75rem">Valor pago a artesãos ou operários por peça</small>
                   </div>
@@ -245,7 +246,7 @@ window.PC.Fichas = (function () {
                     <label>Energia / Maquinário Rateado (R$ por Lote)</label>
                     <div class="input-icon-wrap">
                       <span class="icon"><i class="fa-solid fa-bolt"></i></span>
-                      <input type="number" class="form-control" id="ft-energy" placeholder="0,00" min="0" step="0.01" value="${item?.energyCost||''}">
+                      <input type="number" class="form-control" id="ft-energy" placeholder="0,00" min="0" step="0.01" value="${item?.energyCost || ''}">
                     </div>
                     <small style="color:var(--text-muted);font-size:0.75rem">Consumo elétrico de serras, fornos, costura</small>
                   </div>
@@ -254,7 +255,7 @@ window.PC.Fichas = (function () {
                     <label>Embalagem / Caixas por Lote (R$)</label>
                     <div class="input-icon-wrap">
                       <span class="icon"><i class="fa-solid fa-box-open"></i></span>
-                      <input type="number" class="form-control" id="ft-packaging" placeholder="0,00" min="0" step="0.01" value="${item?.packagingCost||''}">
+                      <input type="number" class="form-control" id="ft-packaging" placeholder="0,00" min="0" step="0.01" value="${item?.packagingCost || ''}">
                     </div>
                   </div>
 
@@ -262,7 +263,7 @@ window.PC.Fichas = (function () {
                     <label>Frete / Deslocamento de Materiais (R$)</label>
                     <div class="input-icon-wrap">
                       <span class="icon"><i class="fa-solid fa-truck"></i></span>
-                      <input type="number" class="form-control" id="ft-freight" placeholder="0,00" min="0" step="0.01" value="${item?.freightCost||''}">
+                      <input type="number" class="form-control" id="ft-freight" placeholder="0,00" min="0" step="0.01" value="${item?.freightCost || ''}">
                     </div>
                   </div>
 
@@ -270,7 +271,7 @@ window.PC.Fichas = (function () {
                     <label>Perda / Desperdício (%)</label>
                     <div class="input-icon-wrap">
                       <span class="icon">%</span>
-                      <input type="number" class="form-control" id="ft-waste" placeholder="0" min="0" max="100" step="0.1" value="${item?.wastePct||0}">
+                      <input type="number" class="form-control" id="ft-waste" placeholder="0" min="0" max="100" step="0.1" value="${item?.wastePct || 0}">
                     </div>
                   </div>
 
@@ -278,7 +279,7 @@ window.PC.Fichas = (function () {
                     <label>Overhead / CIF Indireto (%)</label>
                     <div class="input-icon-wrap">
                       <span class="icon">%</span>
-                      <input type="number" class="form-control" id="ft-overhead" placeholder="0" min="0" max="200" step="0.1" value="${item?.overheadPct||0}">
+                      <input type="number" class="form-control" id="ft-overhead" placeholder="0" min="0" max="200" step="0.1" value="${item?.overheadPct || 0}">
                     </div>
                   </div>
                 </div>
@@ -318,7 +319,7 @@ window.PC.Fichas = (function () {
                     <label>Margem de Lucro Desejada (%)</label>
                     <div class="input-icon-wrap">
                       <span class="icon">%</span>
-                      <input type="number" class="form-control" id="ft-margin" min="0" max="99" step="0.5" value="${item?.desiredMargin||25}">
+                      <input type="number" class="form-control" id="ft-margin" min="0" max="99" step="0.5" value="${item?.desiredMargin || 25}">
                     </div>
                   </div>
                 </div>
@@ -339,8 +340,11 @@ window.PC.Fichas = (function () {
                   </div>
                 </div>
 
-                <div class="didactic-message" id="ft-didactic-text">
-                  Preencha os componentes e custos para calcular a precificação da unidade.
+                <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                  <span style="font-size:0.8rem;color:var(--text-muted)" id="ft-didactic-brief">Preencha os componentes e custos para ver a precificação da unidade.</span>
+                  <button type="button" class="help-chip" id="ft-didactic-btn" onclick="PC.Fichas.showBreakdownHelp()" style="display:none">
+                    <i class="fa-solid fa-lightbulb"></i> Explicação desta Ficha Técnica
+                  </button>
                 </div>
 
                 <div class="divider" style="margin:14px 0"></div>
@@ -390,7 +394,7 @@ window.PC.Fichas = (function () {
     document.getElementById('ft-add-component')?.addEventListener('click', () => addComponentRow());
     document.getElementById('ft-save')?.addEventListener('click', save);
 
-    const calcInputs = ['ft-qty','ft-waste','ft-overhead','ft-energy','ft-packaging','ft-labor','ft-freight','ft-tax','ft-fixed','ft-var','ft-margin'];
+    const calcInputs = ['ft-qty', 'ft-waste', 'ft-overhead', 'ft-energy', 'ft-packaging', 'ft-labor', 'ft-freight', 'ft-tax', 'ft-fixed', 'ft-var', 'ft-margin'];
     calcInputs.forEach(id => document.getElementById(id)?.addEventListener('input', calcLive));
 
     renderComponents();
@@ -426,29 +430,29 @@ window.PC.Fichas = (function () {
     row.innerHTML = `
       <div>
         <label>Componente / Insumo</label>
-        <input type="text" class="form-control comp-name" placeholder="Ex: Couro bovino, Tecido, Madeira" value="${comp?.name||''}">
+        <input type="text" class="form-control comp-name" placeholder="Ex: Couro bovino, Tecido, Madeira" value="${comp?.name || ''}">
       </div>
       <div>
         <label>Quantidade</label>
-        <input type="number" class="form-control comp-qty" placeholder="1" min="0" step="0.001" value="${comp?.quantity||''}">
+        <input type="number" class="form-control comp-qty" placeholder="1" min="0" step="0.001" value="${comp?.quantity || ''}">
       </div>
       <div>
         <label>Unidade</label>
         <select class="form-control comp-unit">
-          ${['un','kg','g','m','m²','L','mL','cm','par','cx','rolo','chapa'].map(u => `<option value="${u}" ${(comp?.unit||'un')===u?'selected':''}>${u}</option>`).join('')}
+          ${['un', 'kg', 'g', 'm', 'm²', 'L', 'mL', 'cm', 'par', 'cx', 'rolo', 'chapa'].map(u => `<option value="${u}" ${(comp?.unit || 'un') === u ? 'selected' : ''}>${u}</option>`).join('')}
         </select>
       </div>
       <div>
         <label>Custo Unit. (R$)</label>
-        <input type="number" class="form-control comp-cost" placeholder="0,00" min="0" step="0.001" value="${comp?.unitCost||''}">
+        <input type="number" class="form-control comp-cost" placeholder="0,00" min="0" step="0.001" value="${comp?.unitCost || ''}">
       </div>
       <button class="btn btn-danger btn-sm item-row-remove" title="Remover"><i class="fa-solid fa-xmark"></i></button>`;
 
     list.appendChild(row);
 
-    row.querySelector('.comp-name')?.addEventListener('input', e => { _components[idx].name     = e.target.value; });
-    row.querySelector('.comp-qty')?.addEventListener('input',  e => { _components[idx].quantity = e.target.value; calcLive(); });
-    row.querySelector('.comp-unit')?.addEventListener('change',e => { _components[idx].unit     = e.target.value; });
+    row.querySelector('.comp-name')?.addEventListener('input', e => { _components[idx].name = e.target.value; });
+    row.querySelector('.comp-qty')?.addEventListener('input', e => { _components[idx].quantity = e.target.value; calcLive(); });
+    row.querySelector('.comp-unit')?.addEventListener('change', e => { _components[idx].unit = e.target.value; });
     row.querySelector('.comp-cost')?.addEventListener('input', e => { _components[idx].unitCost = e.target.value; calcLive(); });
     row.querySelector('.item-row-remove')?.addEventListener('click', () => {
       _components.splice(idx, 1);
@@ -459,17 +463,17 @@ window.PC.Fichas = (function () {
   }
 
   function getLiveResult() {
-    const qty       = parseFloat(document.getElementById('ft-qty')?.value)       || 1;
-    const waste     = parseFloat(document.getElementById('ft-waste')?.value)     || 0;
-    const overhead  = parseFloat(document.getElementById('ft-overhead')?.value)  || 0;
-    const energy    = parseFloat(document.getElementById('ft-energy')?.value)    || 0;
+    const qty = parseFloat(document.getElementById('ft-qty')?.value) || 1;
+    const waste = parseFloat(document.getElementById('ft-waste')?.value) || 0;
+    const overhead = parseFloat(document.getElementById('ft-overhead')?.value) || 0;
+    const energy = parseFloat(document.getElementById('ft-energy')?.value) || 0;
     const packaging = parseFloat(document.getElementById('ft-packaging')?.value) || 0;
-    const labor     = parseFloat(document.getElementById('ft-labor')?.value)     || 0;
-    const freight   = parseFloat(document.getElementById('ft-freight')?.value)   || 0;
-    const taxRate   = parseFloat(document.getElementById('ft-tax')?.value)       || Calc().getTaxRate(_settings);
-    const fixed     = parseFloat(document.getElementById('ft-fixed')?.value)     || 0;
-    const variable  = parseFloat(document.getElementById('ft-var')?.value)       || 0;
-    const margin    = parseFloat(document.getElementById('ft-margin')?.value)    || 0;
+    const labor = parseFloat(document.getElementById('ft-labor')?.value) || 0;
+    const freight = parseFloat(document.getElementById('ft-freight')?.value) || 0;
+    const taxRate = parseFloat(document.getElementById('ft-tax')?.value) || Calc().getTaxRate(_settings);
+    const fixed = parseFloat(document.getElementById('ft-fixed')?.value) || 0;
+    const variable = parseFloat(document.getElementById('ft-var')?.value) || 0;
+    const margin = parseFloat(document.getElementById('ft-margin')?.value) || 0;
 
     const fakeFicha = {
       components: _components,
@@ -497,51 +501,58 @@ window.PC.Fichas = (function () {
 
     // Components tab
     const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setT('ft-comp-total',    F.currency(r.componentsCost));
-    setT('ft-after-waste',   F.currency(r.wasteAdjusted));
+    setT('ft-comp-total', F.currency(r.componentsCost));
+    setT('ft-after-waste', F.currency(r.wasteAdjusted));
     setT('ft-with-overhead', F.currency(r.withOverhead));
-    setT('ft-unit-cost',     F.currency(r.unitCost));
+    setT('ft-unit-cost', F.currency(r.unitCost));
 
     // Hero box
-    setT('ftr-price',        F.currency(r.suggestedPrice));
-    setT('ftr-unit-label',   `Custo Unitário: ${F.currency(r.unitCost)} / ${unit}`);
-    setT('ftr-batch',        F.currency(r.totalBatch));
-    setT('ftr-total-rev',    F.currency(r.suggestedPriceTotal));
-    setT('ftr-markup',       (r.markup||0).toFixed(2) + 'x');
-    setT('ftr-min',          F.currency(r.minPrice));
+    setT('ftr-price', F.currency(r.suggestedPrice));
+    setT('ftr-unit-label', `Custo Unitário: ${F.currency(r.unitCost)} / ${unit}`);
+    setT('ftr-batch', F.currency(r.totalBatch));
+    setT('ftr-total-rev', F.currency(r.suggestedPriceTotal));
+    setT('ftr-markup', (r.markup || 0).toFixed(2) + 'x');
+    setT('ftr-min', F.currency(r.minPrice));
 
     const totalBatchNet = (r.netProfit || 0) * qty;
-    setT('ftr-net-batch',    F.currency(totalBatchNet));
-    setT('ftr-net-pct',      F.percent(r.netMargin) + ' margem');
+    setT('ftr-net-batch', F.currency(totalBatchNet));
+    setT('ftr-net-pct', F.percent(r.netMargin) + ' margem');
 
-    const didEl = document.getElementById('ft-didactic-text');
-    if (didEl) {
-      didEl.innerHTML = `
-        💡 <strong>Resumo da Ficha Técnica:</strong> Lote de <strong>${qty} ${unit}</strong>.
-        Custo total do lote: <strong>${Fmt().currency(r.totalBatch)}</strong> (${Fmt().currency(r.unitCost)} por ${unit}).
-        Vendendo a <strong>${Fmt().currency(r.suggestedPrice)} por ${unit}</strong>, você fatura <strong>${Fmt().currency(r.suggestedPriceTotal)}</strong> 
-        e obtém <strong style="color:var(--success)">${Fmt().currency(totalBatchNet)} de LUCRO LIMPO</strong> no lote!
-      `;
-    }
+    _currentFichaBreakdownHtml = `
+      <div style="line-height:1.6;font-size:0.9rem">
+        <p style="margin-bottom:12px">Lote de <strong>${qty} ${unit}</strong> com custo total de <strong>${Fmt().currency(r.totalBatch)}</strong> (${Fmt().currency(r.unitCost)} por ${unit}).</p>
+        <div style="background:var(--bg-tertiary);border-radius:var(--r-md);padding:14px;border:1px solid var(--border);margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Custo Unitário:</span><strong>${Fmt().currency(r.unitCost)}</strong></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Preço Sugerido por ${unit}:</span><strong style="color:var(--accent-light)">${Fmt().currency(r.suggestedPrice)}</strong></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Faturamento do Lote:</span><strong>${Fmt().currency(r.suggestedPriceTotal)}</strong></div>
+          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:6px"><span>Lucro Limpo no Lote:</span><strong style="color:var(--success)">${Fmt().currency(totalBatchNet)} (${Fmt().percent(r.netMargin)})</strong></div>
+        </div>
+      </div>
+    `;
+
+    const briefEl = document.getElementById('ft-didactic-brief');
+    if (briefEl) briefEl.innerHTML = `Lote de ${qty} ${unit} • Faturamento <strong>${Fmt().currency(r.suggestedPriceTotal)}</strong> • Lucro <strong>${Fmt().currency(totalBatchNet)}</strong>`;
+    const btn = document.getElementById('ft-didactic-btn');
+    if (btn) btn.style.display = 'inline-flex';
   }
 
   function save() {
-    const name      = document.getElementById('ft-name')?.value?.trim();
-    const ref       = document.getElementById('ft-ref')?.value?.trim();
-    const cat       = document.getElementById('ft-cat')?.value;
-    const qty       = parseFloat(document.getElementById('ft-qty')?.value)       || 1;
-    const unit      = document.getElementById('ft-unit')?.value || 'un';
-    const desc      = document.getElementById('ft-desc')?.value?.trim();
-    const waste     = parseFloat(document.getElementById('ft-waste')?.value)     || 0;
-    const overhead  = parseFloat(document.getElementById('ft-overhead')?.value)  || 0;
-    const energy    = parseFloat(document.getElementById('ft-energy')?.value)    || 0;
+    const name = document.getElementById('ft-name')?.value?.trim();
+    const ref = document.getElementById('ft-ref')?.value?.trim();
+    const cat = document.getElementById('ft-cat')?.value;
+    const qty = parseFloat(document.getElementById('ft-qty')?.value) || 1;
+    const unit = document.getElementById('ft-unit')?.value || 'un';
+    const desc = document.getElementById('ft-desc')?.value?.trim();
+    const waste = parseFloat(document.getElementById('ft-waste')?.value) || 0;
+    const overhead = parseFloat(document.getElementById('ft-overhead')?.value) || 0;
+    const energy = parseFloat(document.getElementById('ft-energy')?.value) || 0;
     const packaging = parseFloat(document.getElementById('ft-packaging')?.value) || 0;
-    const labor     = parseFloat(document.getElementById('ft-labor')?.value)     || 0;
-    const freight   = parseFloat(document.getElementById('ft-freight')?.value)   || 0;
-    const taxRate   = parseFloat(document.getElementById('ft-tax')?.value);
-    const fixed     = parseFloat(document.getElementById('ft-fixed')?.value);
-    const variable  = parseFloat(document.getElementById('ft-var')?.value);
-    const margin    = parseFloat(document.getElementById('ft-margin')?.value)    || 0;
+    const labor = parseFloat(document.getElementById('ft-labor')?.value) || 0;
+    const freight = parseFloat(document.getElementById('ft-freight')?.value) || 0;
+    const taxRate = parseFloat(document.getElementById('ft-tax')?.value);
+    const fixed = parseFloat(document.getElementById('ft-fixed')?.value);
+    const variable = parseFloat(document.getElementById('ft-var')?.value);
+    const margin = parseFloat(document.getElementById('ft-margin')?.value) || 0;
 
     if (!name) { UI().toast('Informe o nome da peça/produto.', 'error'); return; }
     if (!_components.length) { UI().toast('Adicione ao menos um componente.', 'error'); return; }
@@ -549,27 +560,27 @@ window.PC.Fichas = (function () {
     document.querySelectorAll('#component-list .item-row').forEach(row => {
       const i = parseInt(row.dataset.idx);
       if (!isNaN(i) && _components[i]) {
-        _components[i].name     = row.querySelector('.comp-name')?.value || '';
+        _components[i].name = row.querySelector('.comp-name')?.value || '';
         _components[i].quantity = parseFloat(row.querySelector('.comp-qty')?.value) || 0;
-        _components[i].unit     = row.querySelector('.comp-unit')?.value || 'un';
+        _components[i].unit = row.querySelector('.comp-unit')?.value || 'un';
         _components[i].unitCost = parseFloat(row.querySelector('.comp-cost')?.value) || 0;
       }
     });
 
     const item = {
-      id:                  _editingId || S().generateId(),
+      id: _editingId || S().generateId(),
       name, reference: ref, category: cat, quantity: qty, unit, description: desc,
-      components:          _components.filter(c => c.name || c.quantity),
-      wastePct:            waste,
-      overheadPct:         overhead,
-      energyCost:          energy,
-      packagingCost:       packaging,
-      laborPerUnit:        labor,
-      freightCost:         freight,
-      taxRate:             isNaN(taxRate) ? Calc().getTaxRate(_settings) : taxRate,
-      fixedExpensesRate:   isNaN(fixed)   ? (_settings.fixedExpensesRate||10) : fixed,
-      variableExpensesRate:isNaN(variable)? (_settings.variableExpensesRate||5) : variable,
-      desiredMargin:       margin
+      components: _components.filter(c => c.name || c.quantity),
+      wastePct: waste,
+      overheadPct: overhead,
+      energyCost: energy,
+      packagingCost: packaging,
+      laborPerUnit: labor,
+      freightCost: freight,
+      taxRate: isNaN(taxRate) ? Calc().getTaxRate(_settings) : taxRate,
+      fixedExpensesRate: isNaN(fixed) ? (_settings.fixedExpensesRate || 10) : fixed,
+      variableExpensesRate: isNaN(variable) ? (_settings.variableExpensesRate || 5) : variable,
+      desiredMargin: margin
     };
 
     S().save(_userId, 'fichas', item);
@@ -581,7 +592,7 @@ window.PC.Fichas = (function () {
     }
     renderTable(document.getElementById('ft-search')?.value || '', document.getElementById('ft-cat-filter')?.value || '');
     UI().toast(_editingId ? 'Ficha atualizada!' : 'Ficha cadastrada!', 'success');
-    _editingId  = null;
+    _editingId = null;
     _components = [];
     PC.Dashboard.updateBadges?.();
   }
@@ -602,9 +613,14 @@ window.PC.Fichas = (function () {
     PC.Dashboard.updateBadges?.();
   }
 
-  function getItems()    { return _items; }
+  function showBreakdownHelp() {
+    if (!_currentFichaBreakdownHtml) return;
+    UI().help('💡 Raio-X da Ficha Técnica', _currentFichaBreakdownHtml);
+  }
+
+  function getItems() { return _items; }
   function getSettings() { return _settings; }
 
-  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings };
+  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings, showBreakdownHelp };
 
 })();

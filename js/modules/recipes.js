@@ -17,6 +17,7 @@ window.PC.Recipes = (function () {
   let _editingId   = null;
   let _ingredients = [];
   let _lastProfitTyped = 'percent';
+  let _currentRecipeBreakdownHtml = '';
 
   function init(userId, settings) { _userId = userId; _settings = settings || {}; }
   function load() { _items = S().getAll(_userId, 'recipes'); }
@@ -334,8 +335,11 @@ window.PC.Recipes = (function () {
                   </div>
                 </div>
 
-                <div class="didactic-message" id="rc-didactic-text">
-                  Preencha os ingredientes e custos para ver a precificação da porção.
+                <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                  <span style="font-size:0.8rem;color:var(--text-muted)" id="rc-didactic-brief">Preencha os ingredientes e custos para ver a precificação da porção.</span>
+                  <button type="button" class="help-chip" id="rc-didactic-btn" onclick="PC.Recipes.showBreakdownHelp()" style="display:none">
+                    <i class="fa-solid fa-lightbulb"></i> Explicação desta Receita
+                  </button>
                 </div>
 
                 <div class="divider" style="margin:14px 0"></div>
@@ -512,15 +516,22 @@ window.PC.Recipes = (function () {
     setT('rcr-net-batch',     F.currency(totalBatchNet));
     setT('rcr-net-pct',       F.percent(r.netMargin) + ' margem');
 
-    const didEl = document.getElementById('rc-didactic-text');
-    if (didEl) {
-      didEl.innerHTML = `
-        💡 <strong>Resumo da Receita:</strong> Produz <strong>${yieldAmt} ${yieldUnit}</strong>.
-        Custo total do lote: <strong>${Fmt().currency(r.totalRecipeCost)}</strong> (incluindo ingredientes, gás, luz e embalagem).
-        Vendendo cada ${yieldUnit} a <strong>${Fmt().currency(r.suggestedPrice)}</strong>, você fatura <strong>${Fmt().currency(r.suggestedPriceTotal)}</strong> 
-        e coloca <strong style="color:var(--success)">${Fmt().currency(totalBatchNet)} de LUCRO LIMPO</strong> no bolso!
-      `;
-    }
+    _currentRecipeBreakdownHtml = `
+      <div style="line-height:1.6;font-size:0.9rem">
+        <p style="margin-bottom:12px">Esta receita produz <strong>${yieldAmt} ${yieldUnit}</strong> com um custo total de lote de <strong>${Fmt().currency(r.totalRecipeCost)}</strong> (incluindo ingredientes, gás, luz e embalagem).</p>
+        <div style="background:var(--bg-tertiary);border-radius:var(--r-md);padding:14px;border:1px solid var(--border);margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Custo por ${yieldUnit}:</span><strong>${Fmt().currency(r.costPerPortion)}</strong></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Preço sugerido por ${yieldUnit}:</span><strong style="color:var(--accent-light)">${Fmt().currency(r.suggestedPrice)}</strong></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Faturamento total do lote:</span><strong>${Fmt().currency(r.suggestedPriceTotal)}</strong></div>
+          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:6px"><span>Lucro Limpo Total no Bolso:</span><strong style="color:var(--success)">${Fmt().currency(totalBatchNet)} (${Fmt().percent(r.netMargin)})</strong></div>
+        </div>
+      </div>
+    `;
+
+    const briefEl = document.getElementById('rc-didactic-brief');
+    if (briefEl) briefEl.innerHTML = `Lote de ${yieldAmt} ${yieldUnit} • Faturamento <strong>${Fmt().currency(r.suggestedPriceTotal)}</strong> • Lucro <strong>${Fmt().currency(totalBatchNet)}</strong>`;
+    const btn = document.getElementById('rc-didactic-btn');
+    if (btn) btn.style.display = 'inline-flex';
   }
 
   function save() {
@@ -598,9 +609,14 @@ window.PC.Recipes = (function () {
     PC.Dashboard.updateBadges?.();
   }
 
+  function showBreakdownHelp() {
+    if (!_currentRecipeBreakdownHtml) return;
+    UI().help('💡 Raio-X da Receita', _currentRecipeBreakdownHtml);
+  }
+
   function getItems()    { return _items; }
   function getSettings() { return _settings; }
 
-  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings };
+  return { init, render, refresh, openEdit, openDetail, remove, getItems, getSettings, showBreakdownHelp };
 
 })();

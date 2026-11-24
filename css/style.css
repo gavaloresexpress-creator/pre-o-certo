@@ -1154,141 +1154,48 @@ tr:last-child td { border-bottom: none; }
 }
 .animate-fade { animation: fadeIn 0.3s var(--ease); }
 
-/* ─── Responsive ─── */
-@media (max-width: 900px) {
-  .sidebar {
-    transform: translateX(calc(-1 * var(--sidebar-w)));
-    box-shadow: var(--shadow-lg);
-  }
-  .sidebar.open { transform: translateX(0); }
-  .main-content { margin-left: 0; }
-  .menu-toggle  { display: flex; }
-  .form-grid    { grid-template-columns: 1fr; }
-  .form-grid.cols-3 { grid-template-columns: 1fr; }
-  .col-span-2, .col-span-3 { grid-column: span 1; }
-  .stats-grid   { grid-template-columns: repeat(2, 1fr); }
-  .chart-grid   { grid-template-columns: 1fr; }
-  .item-row.ingredient-row { grid-template-columns: 1fr 1fr; }
-  .regime-cards { grid-template-columns: repeat(2, 1fr); }
+/* ─── Help Trigger Button (Compacto e limpo) ─── */
+.help-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(124, 58, 237, 0.08);
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  color: var(--accent-light);
+  border-radius: var(--r-full);
+  padding: 5px 12px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--t) var(--ease);
+  width: fit-content;
+  text-align: left;
 }
-@media (max-width: 560px) {
-  .page-content { padding: 16px; }
-  .stats-grid   { grid-template-columns: 1fr; }
-  .auth-card    { padding: 32px 24px; }
-  .topbar       { padding: 0 16px; }
-  .item-row.ingredient-row { grid-template-columns: 1fr; }
-  .results-grid { grid-template-columns: repeat(2, 1fr); }
-
-  /* ─── Modal mobile adjustments ─── */
-  .modal-overlay { padding: 8px; }
-  .modal {
-    max-height: 94vh;
-    border-radius: var(--r-lg);
-  }
-  .modal-header {
-    padding: 16px 16px 14px;
-  }
-  .modal-title {
-    font-size: 1rem;
-    gap: 8px;
-    min-width: 0;
-  }
-  .modal-body {
-    padding: 16px;
-  }
-  .modal-footer {
-    padding: 14px 16px;
-  }
-
-  /* ─── Mode Switcher stack on small screens ─── */
-  .pricing-mode-switch {
-    flex-direction: column;
-  }
-  .mode-switch-btn {
-    padding: 10px 12px;
-    font-size: 0.8rem;
-    gap: 6px;
-  }
-  .mode-badge {
-    font-size: 0.6rem;
-    padding: 2px 6px;
-  }
-
-  /* ─── Section cards compact ─── */
-  .modal-section-card {
-    padding: 14px 14px;
-  }
-  .modal-section-title {
-    font-size: 0.75rem;
-    word-break: break-word;
-  }
-
-  /* ─── Form labels prevent overflow ─── */
-  .form-group label {
-    font-size: 0.72rem;
-    word-break: break-word;
-    hyphens: auto;
-  }
-
-  /* ─── Linked inputs stack vertical ─── */
-  .linked-inputs-wrap {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .linked-arrow {
-    padding-top: 0;
-    text-align: center;
-  }
-
-  /* ─── Results panel compact ─── */
-  .results-panel {
-    padding: 14px;
-  }
-
-  /* ─── Price breakdown compact ─── */
-  .price-breakdown-card {
-    padding: 14px;
-  }
-  .price-hero-value {
-    font-size: 1.4rem;
-  }
-  .breakdown-legend {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    font-size: 0.7rem;
-  }
-  .didactic-card {
-    padding: 12px 14px;
-  }
-  .didactic-message {
-    padding: 10px 12px;
-    font-size: 0.78rem;
-  }
-
-  /* ─── Expense chips compact ─── */
-  .expense-chips {
-    gap: 6px;
-  }
-  .expense-chip {
-    padding: 6px 10px;
-    font-size: 0.75rem;
-  }
-
-  /* ─── Subtotal bar ─── */
-  .subtotal-bar {
-    padding: 8px 12px;
-    font-size: 0.8rem;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  /* ─── Item rows ─── */
-  .item-row {
-    padding: 10px;
-  }
-  .item-row.expense-row {
-    grid-template-columns: 1fr auto;
-  }
+.help-chip:hover {
+  background: rgba(124, 58, 237, 0.18);
+  border-color: var(--accent);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.help-chip i {
+  font-size: 0.85rem;
+  color: var(--accent-light);
+}
+.help-chip.help-success {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.25);
+  color: var(--success);
+}
+.help-chip.help-success i {
+  color: var(--success);
+}
+.help-chip.help-warning {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.25);
+  color: var(--warning);
+}
+.help-chip.help-warning i {
+  color: var(--warning);
 }
 
 /* ─── Overlay for mobile sidebar ─── */
@@ -1300,16 +1207,6 @@ tr:last-child td { border-bottom: none; }
   z-index: 99;
 }
 .sidebar-overlay.show { display: block; }
-
-/* ─── Print / Export ─── */
-@media print {
-  .sidebar, .topbar, .page-actions, .search-bar, .td-actions, .modal-overlay { display: none !important; }
-  .main-content { margin-left: 0; }
-  body { background: #fff; color: #000; }
-  .card { border: 1px solid #ddd; box-shadow: none; }
-  th, td { color: #333; }
-  .stat-card { break-inside: avoid; }
-}
 
 /* ─── Number Input Arrows Hide ─── */
 input[type=number]::-webkit-inner-spin-button,
@@ -1360,31 +1257,31 @@ input[type=range]::-webkit-slider-thumb {
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
-
 /* =====================================================
    PREÇO CERTO — Ultra-Intuitive Pricing & Nominal Costs UI
    ===================================================== */
 
 /* ─── Mode Switcher (R$ vs %) ─── */
 .pricing-mode-switch {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   background: var(--bg-tertiary);
   border-radius: var(--r-md);
-  padding: 4px;
-  gap: 4px;
+  padding: 6px;
+  gap: 8px;
   margin-bottom: 20px;
   border: 1px solid var(--border);
-  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .mode-switch-btn {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px 10px;
-  font-size: 0.82rem;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
   font-weight: 600;
   border-radius: var(--r-sm);
   color: var(--text-secondary);
@@ -1395,7 +1292,9 @@ input[type=range]::-webkit-slider-thumb {
   flex-wrap: wrap;
   min-width: 0;
   word-break: break-word;
-  line-height: 1.3;
+  line-height: 1.35;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .mode-switch-btn:hover:not(.active) {
@@ -1418,6 +1317,7 @@ input[type=range]::-webkit-slider-thumb {
   background: var(--success);
   color: #000;
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 /* ─── Modal Section Card ─── */
@@ -1428,6 +1328,8 @@ input[type=range]::-webkit-slider-thumb {
   padding: 18px 20px;
   margin-bottom: 18px;
   transition: border-color var(--t);
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .modal-section-card:hover {
@@ -1616,4 +1518,246 @@ input[type=range]::-webkit-slider-thumb {
 
 .didactic-message strong {
   color: #fff;
+}
+
+/* ─── KPI Cards (Hora Técnica & Financeiro) ─── */
+.kpi {
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all var(--t) var(--ease);
+}
+.kpi:hover {
+  border-color: var(--border-hover);
+}
+.kpi span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kpi strong {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+/* =====================================================
+   RESPONSIVE DESIGN (Placed at the end to guarantee cascade)
+   ===================================================== */
+
+/* ─── Tablet & Small Laptops (<= 900px) ─── */
+@media (max-width: 900px) {
+  .sidebar {
+    transform: translateX(calc(-1 * var(--sidebar-w)));
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { margin-left: 0; }
+  .menu-toggle  { display: flex; }
+  .form-grid    { grid-template-columns: 1fr; }
+  .form-grid.cols-3 { grid-template-columns: 1fr; }
+  .col-span-2, .col-span-3 { grid-column: span 1; }
+  .stats-grid   { grid-template-columns: repeat(2, 1fr); }
+  .chart-grid   { grid-template-columns: 1fr; }
+  .item-row.ingredient-row { grid-template-columns: 1fr 1fr; }
+  .regime-cards { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ─── Mobile Screens & Phablets (<= 680px) ─── */
+@media (max-width: 680px) {
+  .page-content { padding: 14px 12px; }
+  .stats-grid   { grid-template-columns: 1fr; gap: 10px; }
+  .auth-card    { padding: 28px 20px; }
+  .topbar       { padding: 0 14px; }
+  .item-row.ingredient-row { grid-template-columns: 1fr; }
+  .results-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* ─── Mode Switcher ALWAYS stack into 100% full-width cards on mobile ─── */
+  .pricing-mode-switch {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+    padding: 6px;
+  }
+  .mode-switch-btn {
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* ─── Modal Mobile Precision ─── */
+  .modal-overlay {
+    padding: 8px;
+  }
+  .modal {
+    max-height: 94vh;
+    border-radius: var(--r-lg);
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .modal-header {
+    padding: 14px 16px 12px;
+  }
+  .modal-title {
+    font-size: 0.95rem;
+    gap: 8px;
+    min-width: 0;
+    word-break: break-word;
+  }
+  .modal-body {
+    padding: 14px 12px;
+  }
+  .modal-footer {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* ─── Section cards compact ─── */
+  .modal-section-card {
+    padding: 14px 12px;
+    margin-bottom: 14px;
+  }
+  .modal-section-title {
+    font-size: 0.76rem;
+    word-break: break-word;
+    gap: 6px;
+    line-height: 1.35;
+  }
+
+  /* ─── Form labels prevent overflow ─── */
+  .form-group label {
+    font-size: 0.74rem;
+    word-break: break-word;
+    hyphens: auto;
+  }
+
+  /* ─── Linked inputs stack vertical ─── */
+  .linked-inputs-wrap {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .linked-arrow {
+    padding-top: 0;
+    text-align: center;
+    transform: rotate(90deg);
+  }
+
+  /* ─── Results panel compact ─── */
+  .results-panel {
+    padding: 12px;
+  }
+
+  /* ─── Price breakdown compact ─── */
+  .price-breakdown-card {
+    padding: 14px 12px;
+  }
+  .price-hero-value {
+    font-size: 1.4rem;
+  }
+  .breakdown-legend {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 0.7rem;
+  }
+  .didactic-card {
+    padding: 12px 14px;
+  }
+  .didactic-message {
+    padding: 10px 12px;
+    font-size: 0.78rem;
+  }
+
+  /* ─── Expense chips compact ─── */
+  .expense-chips {
+    gap: 6px;
+  }
+  .expense-chip {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+
+  /* ─── Subtotal bar ─── */
+  .subtotal-bar {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  /* ─── Item rows ─── */
+  .item-row {
+    padding: 10px;
+  }
+  .item-row.expense-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  /* ─── Page actions & header mobile ─── */
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .page-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .page-actions .btn {
+    font-size: 0.78rem;
+    padding: 8px 10px;
+    flex-grow: 1;
+    justify-content: center;
+  }
+  .export-bar {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+  .export-bar .btn {
+    flex: 1;
+  }
+}
+
+/* ─── Small Mobile Devices (<= 480px) ─── */
+@media (max-width: 480px) {
+  .mode-switch-btn {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    gap: 6px;
+  }
+  .mode-badge {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+  }
+  .modal-overlay {
+    padding: 6px;
+  }
+  .modal-body {
+    padding: 12px 10px;
+  }
+  .price-hero-value {
+    font-size: 1.3rem;
+  }
+}
+
+/* ─── Print / Export ─── */
+@media print {
+  .sidebar, .topbar, .page-actions, .search-bar, .td-actions, .modal-overlay { display: none !important; }
+  .main-content { margin-left: 0; }
+  body { background: #fff; color: #000; }
+  .card { border: 1px solid #ddd; box-shadow: none; }
+  th, td { color: #333; }
+  .stat-card { break-inside: avoid; }
 }

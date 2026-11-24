@@ -20,7 +20,7 @@ window.PC.Firebase = (function () {
   const auth = firebase.auth();
   const db   = firebase.firestore();
 
-  const COLLECTIONS = ['products', 'services', 'recipes', 'fichas', 'quotes'];
+  const COLLECTIONS = ['products', 'services', 'recipes', 'fichas', 'quotes', 'finance'];
 
   /* ─── Helpers ─── */
   function userRef(userId)                     { return db.collection('users').doc(userId); }

@@ -22,7 +22,39 @@ window.PC.UI = (function () {
     setTimeout(() => { t.classList.add('fadeOut'); setTimeout(() => t.remove(), 300); }, 3200);
   }
 
-  return { toast };
+  function helpModal(title, contentHtml) {
+    const existing = document.getElementById('pc-help-modal');
+    if (existing) existing.remove();
+
+    const html = `
+      <div class="modal-overlay show" id="pc-help-modal" style="z-index:99999">
+        <div class="modal" style="max-width:500px">
+          <div class="modal-header" style="padding:16px 20px">
+            <div class="modal-title" style="font-size:1.05rem;gap:8px">
+              <i class="fa-solid fa-circle-question" style="color:var(--accent-light)"></i>
+              ${title || 'Ajuda & Explicação'}
+            </div>
+            <button class="modal-close" onclick="document.getElementById('pc-help-modal').remove()">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="modal-body" style="font-size:0.88rem;line-height:1.65;color:var(--text-primary);padding:20px">
+            ${contentHtml}
+          </div>
+          <div class="modal-footer" style="padding:12px 20px">
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('pc-help-modal').remove()">Entendi, fechar</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', html);
+    const m = document.getElementById('pc-help-modal');
+    m.addEventListener('click', e => {
+      if (e.target === m) m.remove();
+    });
+  }
+
+  return { toast, helpModal, help: helpModal };
 
 })();
 
@@ -57,6 +89,7 @@ window.PC.App = (function () {
       PC.Fichas.init(_userId, _settings);
       PC.Expenses.init(_userId, _settings);
       PC.Quotes.init(_userId, _settings);
+      PC.Finance.init(_userId, _settings);
       PC.Settings.init(_userId, _settings);
 
       renderSidebar(user);
@@ -178,6 +211,10 @@ window.PC.App = (function () {
             <i class="nav-icon fa-solid fa-file-invoice-dollar"></i>
             <span>Orçamentos</span>
           </div>
+          <div class="nav-item" data-nav="finance" onclick="PC.App.navigate('finance')">
+            <i class="nav-icon fa-solid fa-wallet"></i>
+            <span>Financeiro / Caixa</span>
+          </div>
         </div>
         <div class="nav-section">
           <div class="nav-label">Sistema</div>
@@ -211,7 +248,7 @@ window.PC.App = (function () {
     const titles = {
       dashboard: 'Dashboard', products: 'Produtos', services: 'Serviços',
       recipes: 'Receitas', fichas: 'Fichas Técnicas', expenses: 'Minhas Contas & Despesas Fixas',
-      quotes: 'Orçamentos & Propostas Comerciais', settings: 'Configurações'
+      quotes: 'Orçamentos & Propostas Comerciais', finance: 'Financeiro & Livro Caixa', settings: 'Configurações'
     };
     const pageTitle = document.getElementById('topbar-title');
     if (pageTitle) pageTitle.textContent = titles[page] || 'Preço Certo';
@@ -227,6 +264,7 @@ window.PC.App = (function () {
       case 'fichas':    PC.Fichas.render(content);     break;
       case 'expenses':  PC.Expenses.render(content);   break;
       case 'quotes':    PC.Quotes.render(content);     break;
+      case 'finance':   PC.Finance.render(content);    break;
       case 'settings':  PC.Settings.render(content);   break;
       default:          PC.Dashboard.render(content);
     }
@@ -242,6 +280,7 @@ window.PC.App = (function () {
     PC.Fichas.refresh(_settings);
     PC.Expenses.refresh(_settings);
     PC.Quotes.refresh(_settings);
+    PC.Finance?.refresh(_settings);
     PC.Settings.refresh(_settings);
 
     const logoText = document.querySelector('.sidebar-logo-text h2');
