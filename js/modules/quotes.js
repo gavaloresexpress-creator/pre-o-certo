@@ -511,16 +511,16 @@ window.PC.Quotes = (function () {
             <!-- ============================================== -->
             <div id="panel-quote-items" class="${_quoteType==='items'?'':'hidden'}">
               <div class="modal-section-card">
-                <div class="d-flex justify-between align-center mb-12">
+                <div class="d-flex justify-between align-center mb-12 flex-wrap" style="gap:8px">
                   <div class="modal-section-title" style="margin-bottom:0">
                     <i class="fa-solid fa-boxes-stacked"></i> Lista de Itens do Orçamento
                   </div>
-                  <div class="d-flex gap-8">
+                  <div class="d-flex gap-8 flex-wrap">
                     <button type="button" class="btn btn-ghost btn-sm" id="qi-pick-prod">
-                      <i class="fa-solid fa-box"></i> Puxar Produto Cadastrado
+                      <i class="fa-solid fa-box"></i> Puxar Produto
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" id="qi-pick-svc">
-                      <i class="fa-solid fa-screwdriver-wrench"></i> Puxar Serviço Cadastrado
+                      <i class="fa-solid fa-screwdriver-wrench"></i> Puxar Serviço
                     </button>
                   </div>
                 </div>
@@ -805,8 +805,7 @@ window.PC.Quotes = (function () {
 
     _quoteItems.forEach((item, idx) => {
       const row = document.createElement('div');
-      row.className = 'item-row';
-      row.style.gridTemplateColumns = '2.5fr 1fr 1.2fr 1.2fr auto';
+      row.className = 'item-row quote-item-row';
       row.dataset.idx = idx;
       row.innerHTML = `
         <div>

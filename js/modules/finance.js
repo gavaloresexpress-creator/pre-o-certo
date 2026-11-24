@@ -108,7 +108,7 @@ window.PC.Finance = (function () {
         </div>
 
         <!-- Subcards de detalhamento rápido -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">
+        <div class="finance-subcards">
           <div class="card" style="padding:14px;display:flex;align-items:center;gap:12px">
             <div class="stat-icon purple" style="width:36px;height:36px"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <div>

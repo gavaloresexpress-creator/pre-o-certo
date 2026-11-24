@@ -475,7 +475,7 @@ window.PC.Services = (function () {
               <div id="svc-expense-list" class="item-list" style="margin-bottom:12px"></div>
 
               <!-- Adicionar novo gasto -->
-              <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end;background:var(--bg-tertiary);border:1px dashed var(--border-accent);border-radius:var(--r-md);padding:12px;margin-bottom:10px">
+              <div class="service-add-expense-row">
                 <div class="form-group" style="margin:0">
                   <label>Descrição do Gasto</label>
                   <input type="text" class="form-control" id="svc-new-expense-name"
@@ -486,10 +486,10 @@ window.PC.Services = (function () {
                   <div class="input-icon-wrap">
                     <span class="icon">R$</span>
                     <input type="number" class="form-control" id="svc-new-expense-val"
-                      placeholder="0,00" min="0" step="0.01" style="width:120px">
+                      placeholder="0,00" min="0" step="0.01">
                   </div>
                 </div>
-                <button type="button" class="btn btn-primary" id="svc-add-expense" style="height:46px;padding:0 16px;white-space:nowrap">
+                <button type="button" class="btn btn-primary" id="svc-add-expense">
                   <i class="fa-solid fa-plus"></i> Adicionar
                 </button>
               </div>
