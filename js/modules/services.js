@@ -1237,7 +1237,9 @@ window.PC.Services = (function () {
 
     document.getElementById('hourly-modal-save')?.addEventListener('click', () => {
       const res = calcHourlyLive();
+      const prevBikeCostKm = _settings.hourlyRateConfig?.bikeCostKm ?? 0.50;
       const bikeCostKm = parseFloat(document.getElementById('hc-km-cost')?.value) || 0.50;
+      const newHourlyRate = Math.round(res.rate * 100) / 100;
 
       _settings.hourlyRateConfig = {
         incomeGoal:  res.income,
@@ -1249,16 +1251,90 @@ window.PC.Services = (function () {
         bikeCostKm:  bikeCostKm,
         hourlyRate:  res.rate
       };
-      _settings.hourlyRate = Math.round(res.rate * 100) / 100;
+      _settings.hourlyRate = newHourlyRate;
 
       S().saveSettings(_userId, _settings);
+
+      // Atualiza automaticamente todos os serviços cadastrados que usam a hora técnica
+      const updatedCount = _syncServicesWithHourlyRate(newHourlyRate, prevBikeCostKm, bikeCostKm);
+
       closeHourly();
+      PC.App?.reloadSettings?.();
+      load();
 
-      const content = document.getElementById('main-content');
-      if (content) render(content);
+      const activePage = document.querySelector('.nav-item.active')?.dataset?.nav || 'services';
+      if (PC.App?.navigate) {
+        PC.App.navigate(activePage);
+      } else {
+        const content = document.getElementById('main-content');
+        if (content) render(content);
+      }
+      PC.Dashboard?.updateBadges?.();
 
-      UI().toast(`Hora técnica definida em ${Fmt().currency(res.rate)}/h! ⚡`, 'success');
+      const msg = updatedCount > 0
+        ? `Hora técnica definida em ${Fmt().currency(newHourlyRate)}/h! ${updatedCount} serviço(s) recalculado(s) automaticamente. ⚡`
+        : `Hora técnica definida em ${Fmt().currency(newHourlyRate)}/h! ⚡`;
+      UI().toast(msg, 'success');
     });
+  }
+
+  /**
+   * Recalcula automaticamente todos os serviços já cadastrados que dependem da Hora Técnica
+   * (unidades: hora, serviço, visita, km, mensal) e custo por km (visita).
+   */
+  function _syncServicesWithHourlyRate(newHourlyRate, prevBikeCostKm, newBikeCostKm) {
+    const HOURLY_UNITS = new Set(['hora', 'serviço', 'visita', 'km', 'mensal']);
+    const allServices = S().getAll(_userId, 'services');
+    let updatedCount = 0;
+
+    allServices.forEach(svc => {
+      const unit = svc.unit || 'serviço';
+      if (!HOURLY_UNITS.has(unit)) return;
+
+      const cfg = UNIT_CONFIG[unit];
+      if (!cfg) return;
+
+      const vals = { ...(svc.unitFields || {}) };
+      if (vals['s-hours'] === undefined && svc.hours) {
+        vals['s-hours'] = svc.hours;
+      }
+
+      vals['s-hour-rate'] = newHourlyRate;
+
+      if (unit === 'visita') {
+        const curKmCost = vals['s-km-cost'];
+        if (curKmCost === undefined || Math.abs((parseFloat(curKmCost) || 0) - prevBikeCostKm) < 0.01) {
+          vals['s-km-cost'] = newBikeCostKm;
+        }
+      }
+
+      const newLabor = cfg.laborCalc(vals);
+      const expTotal = (svc.expenseList || []).reduce((s, e) => s + (parseFloat(e.value) || 0), 0) || (parseFloat(svc.materialsCost) || 0);
+
+      const updatedSvc = {
+        ...svc,
+        unitFields: vals,
+        laborCost: newLabor,
+        nominalCosts: {
+          ...(svc.nominalCosts || {}),
+          labor: newLabor,
+          materials: expTotal
+        }
+      };
+
+      // Recalcula lucro/margem consistente com o modo escolhido no serviço
+      const calcRes = Calc().calcService(updatedSvc, _settings);
+      if (svc.desiredProfitType === 'percent') {
+        updatedSvc.desiredProfitNominal = calcRes.netProfit;
+      } else {
+        updatedSvc.desiredMargin = calcRes.netMargin;
+      }
+
+      S().save(_userId, 'services', updatedSvc);
+      updatedCount++;
+    });
+
+    return updatedCount;
   }
 
   /* ════════════════════════════════════════════════
@@ -1266,6 +1342,9 @@ window.PC.Services = (function () {
   ════════════════════════════════════════════════ */
   function importElectricCatalog() {
     const calcHour = _settings.hourlyRate || (_settings.hourlyRateConfig?.hourlyRate) || 60;
+    const bikeCostKm = _settings.hourlyRateConfig?.bikeCostKm ?? 0.50;
+    const visitKm = 16;
+    const visitTravelCost = visitKm * bikeCostKm;
 
     const ELECTRIC_PRESETS = [
       {
@@ -1273,11 +1352,11 @@ window.PC.Services = (function () {
         category: 'Diagnóstico',
         unit: 'visita',
         hours: 1,
-        unitFields: { 's-hours': 1, 's-hour-rate': calcHour, 's-km': 16, 's-km-cost': 0.50 },
-        laborCost: calcHour + 8,
+        unitFields: { 's-hours': 1, 's-hour-rate': calcHour, 's-km': visitKm, 's-km-cost': bikeCostKm },
+        laborCost: calcHour + visitTravelCost,
         materialsCost: 0,
         desiredProfitNominal: Math.max(30, Math.round(calcHour * 0.5)),
-        expenseList: [{ name: 'Combustível / Deslocamento (16km)', value: 8 }]
+        expenseList: [{ name: `Combustível / Deslocamento (${visitKm}km)`, value: visitTravelCost }]
       },
       {
         name: 'Troca / Instalação de Tomada Simples ou Dupla',
