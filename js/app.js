@@ -66,15 +66,19 @@ window.PC.App = (function () {
   const Storage  = () => window.PC.Storage;
   const UI       = () => window.PC.UI;
 
-  let _userId      = null;
-  let _settings    = {};
-  let _currentPage = '';
+  let _userId        = null;
+  let _user          = null;
+  let _settings      = {};
+  let _currentPage   = '';
+  let _lastSyncError = null;
+  let _lastSyncTime  = null;
 
   /* ─── Bootstrap — aguarda Firebase Auth ─── */
   function boot() {
     // Aguarda o Firebase resolver o estado de autenticação
     // (pode ser usuário já logado, sessão expirada, etc.)
     PC.Auth.onAuthReady(async (user) => {
+      _user     = user;
       _userId   = user.id;
       _settings = Storage().getSettings(_userId);
 
@@ -102,11 +106,19 @@ window.PC.App = (function () {
   }
 
   /* ─── Cloud sync no boot ─── */
-  async function _startCloudSync(user) {
+  async function _startCloudSync(user, manual = false) {
+    const el = document.getElementById('sync-indicator');
+    if (el) {
+      el.style.cursor = 'pointer';
+      el.title = 'Sincronizando com a nuvem… (clique para detalhes)';
+      el.style.color = 'var(--warning)';
+      el.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i>';
+    }
+
     try {
       const FB = window.PC.Firebase;
       const hasCloud = await FB.hasCloudData(_userId);
-      const hasLocal = ['products','services','recipes','fichas'].some(c =>
+      const hasLocal = ['products','services','recipes','fichas','quotes','finance'].some(c =>
         Storage().getAll(_userId, c).length > 0
       );
 
@@ -116,10 +128,10 @@ window.PC.App = (function () {
         await FB.syncToCloud(_userId);
         console.log('[Sync] Migração concluída.');
         UI().toast('Dados migrados para a nuvem com sucesso! ☁️', 'success');
-      } else if (hasCloud) {
-        // Sincronizar da nuvem para local
+      } else {
+        // Sincronização bidirecional (baixa da nuvem e envia itens locais pendentes)
         const synced = await FB.syncFromCloud(_userId);
-        if (synced) {
+        if (synced || manual) {
           _settings = Storage().getSettings(_userId);
           reloadSettings();
           PC.Dashboard.updateBadges();
@@ -129,22 +141,78 @@ window.PC.App = (function () {
         }
       }
 
+      _lastSyncError = null;
+      _lastSyncTime  = new Date().toLocaleTimeString('pt-BR');
+
       // Mostrar indicador de sincronizado
-      const el = document.getElementById('sync-indicator');
       if (el) {
-        el.title   = 'Dados sincronizados com a nuvem';
+        el.title       = 'Dados sincronizados com a nuvem (clique para ver detalhes)';
         el.style.color = 'var(--success)';
         el.innerHTML   = '<i class="fa-solid fa-cloud-arrow-up"></i>';
       }
+      if (manual) UI().toast('Sincronização com a nuvem concluída! ☁️', 'success');
     } catch (err) {
-      console.warn('[Sync] Falha na sincronização inicial:', err);
-      const el = document.getElementById('sync-indicator');
+      console.warn('[Sync] Falha na sincronização:', err);
+      _lastSyncError = err?.code || err?.message || 'Erro desconhecido';
       if (el) {
-        el.title   = 'Offline — dados salvos localmente';
-        el.style.color = 'var(--text-muted)';
+        el.title       = 'Falha na sincronização — clique para ver o motivo';
+        el.style.color = 'var(--danger)';
         el.innerHTML   = '<i class="fa-solid fa-cloud-slash"></i>';
       }
+      if (manual) UI().toast('Falha ao sincronizar. Clique no ícone da nuvem para detalhes.', 'error');
     }
+  }
+
+  function showSyncStatus() {
+    const isPermErr = String(_lastSyncError || '').includes('permission') || String(_lastSyncError || '').includes('PERMISSION_DENIED');
+    const statusHtml = _lastSyncError
+      ? `<div class="alert alert-danger" style="margin-bottom:12px">
+           <i class="fa-solid fa-triangle-exclamation"></i>
+           <div>
+             <strong>Sincronização bloqueada ou offline</strong><br>
+             <small>Erro: <code>${_lastSyncError}</code></small>
+           </div>
+         </div>`
+      : `<div class="alert alert-info" style="margin-bottom:12px;border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.08)">
+           <i class="fa-solid fa-circle-check" style="color:var(--success)"></i>
+           <div>
+             <strong>Conectado ao Firebase!</strong><br>
+             <small>${_lastSyncTime ? 'Última sincronização: ' + _lastSyncTime : 'Sincronização ativa.'}</small>
+           </div>
+         </div>`;
+
+    const permHelp = isPermErr ? `
+      <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:12px;font-size:0.82rem;line-height:1.5">
+        <strong>Como corrigir no Console do Firebase (Firestore Rules):</strong>
+        <p style="margin:6px 0;color:var(--text-secondary)">O modo de teste de 30 dias do Firestore expirou ou está bloqueado. Abra o Console do Firebase → <strong>Firestore Database → Regras</strong> e publique:</p>
+        <pre style="background:rgba(0,0,0,0.4);padding:8px;border-radius:6px;overflow-x:auto;font-size:0.74rem;color:#a5b4fc">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}</pre>
+      </div>` : '';
+
+    UI().help('☁️ Status da Sincronização na Nuvem', `
+      ${statusHtml}
+      ${permHelp}
+      <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:14px;font-size:0.84rem">
+        <div style="margin-bottom:6px"><strong>Conta conectada:</strong> ${_user?.email || '—'}</div>
+        <div style="color:var(--text-muted);font-size:0.76rem"><strong>ID da conta (UID):</strong> <code>${_userId || '—'}</code></div>
+        <small style="display:block;margin-top:6px;color:var(--text-secondary)">
+          Para ver os mesmos dados no celular e no computador, os dois aparelhos precisam estar logados exatamente com o mesmo e-mail e método de login (Google ou E-mail/Senha).
+        </small>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%" onclick="document.getElementById('help-modal')?.remove(); PC.App.syncNow()">
+        <i class="fa-solid fa-rotate"></i> Sincronizar Agora (Enviar e Baixar)
+      </button>
+    `);
+  }
+
+  function syncNow() {
+    if (_user) _startCloudSync(_user, true);
   }
 
   /* ─── Sidebar ─── */
@@ -305,9 +373,10 @@ window.PC.App = (function () {
       const page = window.location.hash.slice(1) || 'dashboard';
       if (page !== _currentPage) navigate(page);
     });
+    document.getElementById('sync-indicator')?.addEventListener('click', showSyncStatus);
   }
 
-  return { boot, navigate, reloadSettings };
+  return { boot, navigate, reloadSettings, syncNow, showSyncStatus };
 
 })();
 

@@ -44,7 +44,7 @@ window.PC.Firebase = (function () {
 
   /* ─── Settings ─── */
   async function saveSettings(userId, settings) {
-    await metaRef(userId, 'settings').set(settings);
+    await metaRef(userId, 'settings').set({ ...settings, _syncedAt: new Date().toISOString() });
   }
 
   async function getSettings(userId) {
@@ -62,34 +62,60 @@ window.PC.Firebase = (function () {
     return doc.exists ? doc.data() : null;
   }
 
-  /* ─── Full sync: Firestore → LocalStorage ─── */
+  /* ─── Full sync: Bidirectional merge (Firestore ↔ LocalStorage) ─── */
   async function syncFromCloud(userId) {
     const S = window.PC.Storage;
     let synced = false;
 
     for (const coll of COLLECTIONS) {
       const cloudItems = await getAllItems(userId, coll);
-      if (!cloudItems.length) continue;
+      const localItems = S.getAll(userId, coll);
 
-      const localItems  = S.getAll(userId, coll);
-      const merged      = { ...Object.fromEntries(localItems.map(i => [i.id, i])) };
+      if (!cloudItems.length && !localItems.length) continue;
 
+      const cloudMap = Object.fromEntries(cloudItems.map(i => [i.id, i]));
+      const merged   = { ...Object.fromEntries(localItems.map(i => [i.id, i])) };
+
+      // 1. Nuvem → Local (itens novos da nuvem ou mais recentes na nuvem)
       cloudItems.forEach(ci => {
-        // Cloud wins when both exist (most recent _syncedAt)
         const local = merged[ci.id];
-        if (!local || (ci._syncedAt && local._syncedAt && ci._syncedAt > local._syncedAt) || !local._syncedAt) {
+        const cloudTime = ci._syncedAt || ci.updatedAt || '';
+        const localTime = local?._syncedAt || local?.updatedAt || '';
+        if (!local || (cloudTime && (!localTime || cloudTime >= localTime))) {
           merged[ci.id] = ci;
+          synced = true;
         }
       });
 
+      // 2. Local → Nuvem (itens salvos offline/localmente que ainda não estão atualizados na nuvem)
+      for (const li of localItems) {
+        const ci = cloudMap[li.id];
+        const localTime = li.updatedAt || li.createdAt || '';
+        const cloudTime = ci?._syncedAt || ci?.updatedAt || '';
+        if (!ci || (localTime && cloudTime && localTime > cloudTime)) {
+          await saveItem(userId, coll, li);
+          merged[li.id] = { ...li, _syncedAt: new Date().toISOString() };
+        }
+      }
+
       localStorage.setItem(`precoCerto_${userId}_${coll}`, JSON.stringify(Object.values(merged)));
-      synced = true;
     }
 
     const cloudSettings = await getSettings(userId);
+    const localSettingsRaw = localStorage.getItem(`precoCerto_${userId}_settings`);
+    const localSettings = localSettingsRaw ? JSON.parse(localSettingsRaw) : null;
+
     if (cloudSettings) {
-      localStorage.setItem(`precoCerto_${userId}_settings`, JSON.stringify(cloudSettings));
-      synced = true;
+      const cloudTime = cloudSettings._syncedAt || cloudSettings.updatedAt || '';
+      const localTime = localSettings?.updatedAt || localSettings?._syncedAt || '';
+      if (!localSettings || (cloudTime && (!localTime || cloudTime >= localTime))) {
+        localStorage.setItem(`precoCerto_${userId}_settings`, JSON.stringify(cloudSettings));
+        synced = true;
+      } else if (localTime > cloudTime) {
+        await saveSettings(userId, { ...localSettings, _syncedAt: new Date().toISOString() });
+      }
+    } else if (localSettings) {
+      await saveSettings(userId, { ...localSettings, _syncedAt: new Date().toISOString() });
     }
 
     return synced;

@@ -132,12 +132,13 @@ window.PC.Storage = (function () {
   }
 
   function saveSettings(userId, settings) {
-    _set(userId, 'settings', settings);
+    const withTimestamp = { ...settings, updatedAt: new Date().toISOString() };
+    _set(userId, 'settings', withTimestamp);
 
     // Sync to Firestore
     if (window.PC && window.PC.Firebase) {
       _showSyncing();
-      window.PC.Firebase.saveSettings(userId, settings)
+      window.PC.Firebase.saveSettings(userId, withTimestamp)
         .then(_showSynced)
         .catch(err => {
           console.warn('[Storage] Settings sync failed:', err);
